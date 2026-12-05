@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using v2rayN.WebAPI.Contracts;
 
@@ -9,6 +10,7 @@ internal static class WebHttpsEndpoint
     private const string CertFileEnv = "V2RAYN_WEB_CERT_FILE";
     private const string KeyFileEnv = "V2RAYN_WEB_KEY_FILE";
     private const string HttpsEnabledEnv = "V2RAYN_WEB_HTTPS_ENABLED";
+    private const string HttpsFlagFileEnv = "V2RAYN_WEB_HTTPS_FLAG_FILE";
     private const string HttpsPortEnv = "V2RAYN_WEB_HTTPS_PORT";
 
     public static void MapWebHttps(this WebApplication app)
@@ -21,7 +23,7 @@ internal static class WebHttpsEndpoint
     {
         var certFile = GetCertFilePath();
         var keyFile = GetKeyFilePath();
-        var enabled = Environment.GetEnvironmentVariable(HttpsEnabledEnv)?.Equals("true", StringComparison.OrdinalIgnoreCase) ?? false;
+        var enabled = ReadEnabledFlag();
         var hasCerts = File.Exists(certFile) && File.Exists(keyFile);
 
         string? subject = null;
@@ -68,58 +70,43 @@ internal static class WebHttpsEndpoint
             return Results.BadRequest(new { error = "cert_dir_create_failed", message = ex.Message });
         }
 
-        // If enabling with certs provided, write them
+        // Validate the certificate/key pair before touching any file on disk.
         if (request.Enabled && !string.IsNullOrWhiteSpace(request.CertificatePem) && !string.IsNullOrWhiteSpace(request.PrivateKeyPem))
         {
             try
             {
+                using var validated = X509Certificate2.CreateFromPem(request.CertificatePem, request.PrivateKeyPem);
+            }
+            catch (Exception ex) when (ex is CryptographicException or ArgumentException or FormatException)
+            {
+                return Results.BadRequest(new { error = "cert_invalid", message = "Certificate or private key PEM is invalid or does not match." });
+            }
+
+            try
+            {
                 await File.WriteAllTextAsync(certFile, request.CertificatePem);
                 await File.WriteAllTextAsync(keyFile, request.PrivateKeyPem);
-
-                // Validate cert can be parsed
-                using var cert = X509CertificateLoader.LoadCertificateFromFile(certFile);
             }
             catch (IOException ex)
             {
-                return Results.BadRequest(new { error = "cert_write_failed", message = ex.Message });
-            }
-            catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or FormatException)
-            {
                 try { File.Delete(certFile); File.Delete(keyFile); } catch { }
-                return Results.BadRequest(new { error = "cert_invalid", message = "Certificate or private key PEM is invalid." });
+                return Results.BadRequest(new { error = "cert_write_failed", message = ex.Message });
             }
         }
 
-        // Update env file
-        var envFile = Path.Combine(AppContext.BaseDirectory, ".env");
+        // Persist the enable flag outside the container layer so it survives recreation.
         try
         {
-            var lines = File.Exists(envFile)
-                ? new List<string>(await File.ReadAllLinesAsync(envFile))
-                : new List<string>();
-
-            var newLine = $"{HttpsEnabledEnv}={(request.Enabled ? "true" : "false")}";
-            var updated = false;
-            for (int i = 0; i < lines.Count; i++)
-            {
-                if (lines[i].StartsWith($"{HttpsEnabledEnv}=", StringComparison.Ordinal))
-                {
-                    lines[i] = newLine;
-                    updated = true;
-                    break;
-                }
-            }
-            if (!updated)
-                lines.Add(newLine);
-
-            await File.WriteAllLinesAsync(envFile, lines);
+            var flagFile = GetFlagFilePath();
+            Directory.CreateDirectory(Path.GetDirectoryName(flagFile)!);
+            await File.WriteAllTextAsync(flagFile, request.Enabled ? "true" : "false");
         }
         catch (IOException ex)
         {
-            return Results.BadRequest(new { error = "env_write_failed", message = ex.Message });
+            return Results.BadRequest(new { error = "flag_write_failed", message = ex.Message });
         }
 
-        // Restart container to apply Kestrel HTTPS change
+        // Kestrel endpoints can only change on startup; the container restart policy brings us back.
         _ = Task.Run(() =>
         {
             Thread.Sleep(500);
@@ -135,14 +122,47 @@ internal static class WebHttpsEndpoint
             success = true,
             enabled = request.Enabled,
             message = request.Enabled
-                ? "HTTPS certificate saved. Container restarting..."
-                : "HTTPS disabled. Container restarting...",
+                ? "HTTPS configuration saved. Container restarting to apply."
+                : "HTTPS disabled. Container restarting to apply.",
             restartRequired = true
         });
     }
 
+    private static bool ReadEnabledFlag()
+    {
+        try
+        {
+            var flagFile = GetFlagFilePath();
+            if (File.Exists(flagFile))
+            {
+                var value = File.ReadAllText(flagFile).Trim();
+                if (value.Equals("true", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+                if (value.Equals("false", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+        }
+        catch (IOException)
+        {
+            // fall through to environment default
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // fall through to environment default
+        }
+
+        return Environment.GetEnvironmentVariable(HttpsEnabledEnv)?.Equals("true", StringComparison.OrdinalIgnoreCase) ?? false;
+    }
+
     private static string GetCertsDirectory() =>
         Environment.GetEnvironmentVariable(CertsDirEnv) ?? "/certs";
+
+    private static string GetFlagFilePath() =>
+        Environment.GetEnvironmentVariable(HttpsFlagFileEnv) ?? "/data/https.enabled";
 
     private static string GetCertFilePath()
     {

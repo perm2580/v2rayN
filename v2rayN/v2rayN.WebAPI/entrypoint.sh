@@ -23,6 +23,21 @@ HTTPS_PORT="${V2RAYN_WEB_HTTPS_PORT:-9888}"
 HTTPS_ENABLED="${V2RAYN_WEB_HTTPS_ENABLED:-false}"
 PROXY_PORT="${V2RAYN_WEB_PROXY_PORT:-9666}"
 
+# ========== Data ==========
+DATA_DIR="${V2RAYN_DATA_HOME:-/data}"
+FLAG_FILE="${V2RAYN_WEB_HTTPS_FLAG_FILE:-${DATA_DIR}/https.enabled}"
+
+mkdir -p "$DATA_DIR"
+chown 10001:10001 "$DATA_DIR" 2>/dev/null || true
+
+# WebUI persists the HTTPS switch here; it survives container recreation.
+if [ -f "$FLAG_FILE" ]; then
+    FLAG_VALUE=$(tr -d '[:space:]' < "$FLAG_FILE" | tr 'A-Z' 'a-z')
+    if [ "$FLAG_VALUE" = "true" ] || [ "$FLAG_VALUE" = "false" ]; then
+        HTTPS_ENABLED="$FLAG_VALUE"
+    fi
+fi
+
 # ========== Certs ==========
 CERTS_DIR="${V2RAYN_WEB_CERTS_DIR:-/certs}"
 CERT_FILE="${V2RAYN_WEB_CERT_FILE:-${CERTS_DIR}/cert.pem}"
