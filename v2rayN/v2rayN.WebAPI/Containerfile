@@ -1,0 +1,83 @@
+ARG RID=linux-x64
+ARG WEB_VERSION=0.0.0-dev
+ARG WEB_COMMIT=unknown
+ARG WEB_BUILD_DATE=unknown
+ARG WEB_REPOSITORY=2dust/v2rayN
+ARG SOURCE_VERSION=8.0.3
+ARG BUILD_VERSION=8.0.3-local
+
+FROM --platform=$BUILDPLATFORM docker.io/library/alpine:3.22 AS core-assets
+ARG RID
+RUN apk add --no-cache ca-certificates curl unzip
+COPY v2rayN/v2rayN.WebAPI/Scripts/fetch-core-bundle.sh /usr/local/bin/fetch-core-bundle
+RUN sh /usr/local/bin/fetch-core-bundle "$RID" /out/bin
+
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS publish
+ARG RID
+ARG WEB_VERSION
+ARG WEB_COMMIT
+ARG WEB_BUILD_DATE
+ARG WEB_REPOSITORY
+WORKDIR /src
+COPY v2rayN/ ./v2rayN/
+RUN NUGET_PACKAGES=/src/.packages/nuget dotnet publish v2rayN/v2rayN.WebAPI/v2rayN.WebAPI.csproj \
+    --configuration Release \
+    --runtime "$RID" \
+    --self-contained true \
+    -p:PublishSingleFile=true \
+    -p:IncludeNativeLibrariesForSelfExtract=true \
+    -p:WebVersion="$WEB_VERSION" \
+    -p:WebCommit="$WEB_COMMIT" \
+    -p:WebBuildDate="$WEB_BUILD_DATE" \
+    -p:WebRepository="$WEB_REPOSITORY" \
+    --output /out \
+    && mkdir -p /runtime-data
+# Copy the complete upstream bin/ payload; do not curate or enumerate Core files here.
+COPY --from=core-assets /out/bin/ /out/bin/
+
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS runtime
+ARG SOURCE_VERSION
+ARG BUILD_VERSION
+WORKDIR /app
+
+# OCI standard labels
+LABEL org.opencontainers.image.title="v2rayN Web" \
+      org.opencontainers.image.description="Headless Web management UI for v2rayN, adapted for NAS/docker environments" \
+      org.opencontainers.image.source-version="${SOURCE_VERSION}" \
+      org.opencontainers.image.version="${BUILD_VERSION}" \
+      org.opencontainers.image.licenses="GPL-3.0"
+
+# Install openssl for self-signed certificate generation (APT-based runtime image)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Prepare writable directories before dropping to non-root user
+RUN mkdir -p /certs /data \
+    && chown -R 10001:10001 /app /certs /data
+
+# Copy published app + core bundle
+COPY --from=publish --chown=10001:10001 /out/ ./
+COPY --from=publish --chown=10001:10001 /runtime-data/ /data/
+
+# Copy entrypoint wrapper (generates certs + sets Kestrel HTTP/HTTPS endpoints)
+COPY v2rayN/v2rayN.WebAPI/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+# Environment defaults (ports, paths, auto-start)
+ENV V2RAYN_DATA_HOME=/data \
+    DOTNET_BUNDLE_EXTRACT_BASE_DIR=/data/.net-bundle \
+    V2RAYN_WEB_HTTP_PORT=9777 \
+    V2RAYN_WEB_HTTPS_PORT=9888 \
+    V2RAYN_WEB_PROXY_PORT=9666 \
+    V2RAYN_WEB_PROXY_LISTEN_ALL=true \
+    V2RAYN_WEB_AUTOSTART=true \
+    V2RAYN_WEB_CERTS_DIR=/certs \
+    V2RAYN_WEB_API_KEY=123456 \
+    V2RAYN_SOURCE_VERSION=${SOURCE_VERSION} \
+    V2RAYN_BUILD_VERSION=${BUILD_VERSION}
+
+VOLUME ["/data", "/certs"]
+EXPOSE 9777/tcp 9888/tcp 9666/tcp 9666/udp
+USER 10001:10001
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh", "--foreground"]
