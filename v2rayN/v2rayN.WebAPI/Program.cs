@@ -318,6 +318,7 @@ internal static class Program
         });
 
         app.MapWebApi();
+        app.MapWebConsole();
         app.MapWebAuthEndpoints();
         app.MapWebSetupEndpoints();
         app.MapFallback("/api/{**path}", () =>

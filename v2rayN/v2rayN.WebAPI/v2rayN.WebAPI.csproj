@@ -28,6 +28,9 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets\web-assets.json" LogicalName="v2rayN.WebAPI.Assets.web-assets.json" />
     <Content Remove="Assets\web-assets.json" />
+    <EmbeddedResource Include="Assets\console.html" LogicalName="v2rayN.WebAPI.Assets.console.html" />
+    <EmbeddedResource Include="Assets\console.js" LogicalName="v2rayN.WebAPI.Assets.console.js" />
+    <Content Remove="Assets\console.html;Assets\console.js" />
     <Content Remove="TestResults\**" />
   </ItemGroup>
 

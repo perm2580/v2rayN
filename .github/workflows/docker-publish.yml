@@ -89,6 +89,9 @@ jobs:
           build-args: |
             SOURCE_VERSION=${{ steps.version.outputs.source }}
             BUILD_VERSION=${{ steps.version.outputs.build }}
+            WEB_VERSION=${{ steps.version.outputs.build }}
+            WEB_COMMIT=${{ github.sha }}
+            WEB_REPOSITORY=${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

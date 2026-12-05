@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>v2rayND 控制台</title>
+<style>
+:root{
+  --bg:#0f1218;--panel:#161b24;--panel2:#1d2431;--line:#2a3444;
+  --text:#e6edf7;--muted:#8b98ab;--accent:#4f8cff;--ok:#3ecf8e;--warn:#f0b429;--err:#ff5d5d;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:8px;background:var(--panel2);color:var(--text);padding:9px 14px;transition:.15s}
+button:hover{filter:brightness(1.15)}
+button.primary{background:var(--accent);color:#fff;font-weight:600}
+button.danger{background:#3a2027;color:#ff9c9c}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,textarea{width:100%;background:#0b0e14;border:1px solid var(--line);border-radius:8px;padding:10px 12px;outline:none}
+input:focus,textarea:focus{border-color:var(--accent)}
+textarea{min-height:140px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.hidden{display:none!important}
+
+/* login */
+.center{display:flex;align-items:center;justify-content:center;min-height:100%;padding:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;width:100%;max-width:380px}
+.card h1{margin:0 0 4px;font-size:19px}
+.card p{margin:0 0 20px;color:var(--muted);font-size:13px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.msg{margin-top:12px;font-size:13px;min-height:18px}
+.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}
+
+/* app */
+#appView{display:flex;flex-direction:column;min-height:100%}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+header .brand{font-weight:700;letter-spacing:.3px;white-space:nowrap}
+header .spacer{flex:1}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block;margin-right:6px;vertical-align:middle}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dot.off{background:#5a6472}
+.hamburger{display:none}
+.layout{display:flex;flex:1;min-height:0}
+aside{width:180px;flex:0 0 180px;background:var(--panel);border-right:1px solid var(--line);padding:12px 8px}
+aside a{display:block;padding:10px 12px;border-radius:8px;color:var(--muted);text-decoration:none;margin-bottom:4px;cursor:pointer}
+aside a.active,aside a:hover{background:var(--panel2);color:var(--text)}
+main{flex:1;padding:16px;max-width:1000px;width:100%}
+h2{margin:0 0 14px;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.stat .k{color:var(--muted);font-size:12px;margin-bottom:6px}
+.stat .v{font-size:18px;font-weight:600;word-break:break-all}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;gap:10px;align-items:center;padding:10px 12px;background:var(--panel2);border-radius:10px}
+.item .main-col{flex:1;min-width:0}
+.item .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .sub{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{font-size:11px;padding:3px 8px;border-radius:999px;background:#22304a;color:#9fc0ff;white-space:nowrap}
+.badge.ok{background:#173a2c;color:#7ee2b8}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);word-break:break-all}
+th{color:var(--muted);font-weight:500}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222c3c;border:1px solid var(--line);padding:10px 16px;border-radius:10px;z-index:99;max-width:90vw}
+@media(max-width:760px){
+  .hamburger{display:inline-block}
+  aside{position:fixed;top:57px;bottom:0;left:0;z-index:15;transform:translateX(-100%);transition:.2s;box-shadow:0 0 30px #000}
+  aside.open{transform:none}
+  main{padding:12px}
+  header .brand{font-size:14px}
+  .grid{grid-template-columns:repeat(2,1fr);gap:8px}
+  .stat{padding:11px}
+  .stat .v{font-size:16px}
+}
+</style>
+</head>
+<body>
+
+<!-- 登录 / 初始化 -->
+<div id="loginView" class="center">
+  <div class="card">
+    <h1 id="loginTitle">v2rayND 控制台</h1>
+    <p id="loginHint">请输入管理密码登录</p>
+    <div class="field"><label for="keyInput">管理密码</label><input id="keyInput" type="password" autocomplete="current-password" placeholder="至少 6 位"></div>
+    <div class="field hidden" id="confirmWrap"><label for="keyConfirm">确认密码</label><input id="keyConfirm" type="password" autocomplete="new-password"></div>
+    <button id="loginBtn" class="primary" style="width:100%">登录</button>
+    <div id="loginMsg" class="msg"></div>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div id="appView" class="hidden">
+  <header>
+    <button id="hamburger" class="hamburger" aria-label="菜单">☰</button>
+    <span class="brand">v2rayND</span>
+    <span><span id="coreDot" class="dot off"></span><span id="coreText" class="mono">未知</span></span>
+    <span class="spacer"></span>
+    <button id="logoutBtn">退出</button>
+  </header>
+  <div class="layout">
+    <aside id="sidebar">
+      <a data-view="dashboard" class="active">仪表盘</a>
+      <a data-view="profiles">配置</a>
+      <a data-view="https">HTTPS 设置</a>
+      <a data-view="about">关于</a>
+    </aside>
+    <main>
+      <!-- 仪表盘 -->
+      <section id="view-dashboard">
+        <h2>仪表盘</h2>
+        <div class="grid" id="statGrid"></div>
+        <div class="panel">
+          <div class="row">
+            <button id="startCore" class="primary">启动内核</button>
+            <button id="stopCore" class="danger">停止内核</button>
+            <button id="refreshBtn">刷新</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h2 style="font-size:15px">监听端口</h2>
+          <div id="listeners" class="list"></div>
+        </div>
+      </section>
+
+      <!-- 配置 -->
+      <section id="view-profiles" class="hidden">
+        <h2>配置</h2>
+        <div class="panel">
+          <div id="profileList" class="list"></div>
+        </div>
+      </section>
+
+      <!-- HTTPS -->
+      <section id="view-https" class="hidden">
+        <h2>HTTPS 设置</h2>
+        <div class="panel">
+          <div class="row" style="margin-bottom:12px">
+            <span>当前状态：<b id="httpsState">未知</b></span>
+            <span class="badge" id="httpsCertBadge">无证书</span>
+          </div>
+          <div class="field">
+            <label for="certPem">证书 PEM（cert.pem）</label>
+            <textarea id="certPem" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+          </div>
+          <div class="field">
+            <label for="keyPem">私钥 PEM（key.pem）</label>
+            <textarea id="keyPem" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+          </div>
+          <div class="row">
+            <button id="httpsEnable" class="primary">保存并启用 HTTPS</button>
+            <button id="httpsDisable" class="danger">关闭 HTTPS</button>
+          </div>
+          <p style="color:var(--muted);font-size:12px;margin-top:12px">
+            启用后容器会自动重启生效。未提供证书时则使用自签名证书（浏览器会提示不安全）。
+            注意：本页通过 9777（HTTP）访问时，启用 HTTPS 不影响当前会话；重启后可用 9888 访问。
+          </p>
+        </div>
+      </section>
+
+      <!-- 关于 -->
+      <section id="view-about" class="hidden">
+        <h2>关于</h2>
+        <div class="panel">
+          <table>
+            <tr><th style="width:120px">源码来源</th><td>2dust/v2rayN（GPL-3.0）</td></tr>
+            <tr><th>本项目</th><td>v2rayND · 面向 NAS/Docker 的 WebAPI 封装</td></tr>
+            <tr><th>源码版本</th><td class="mono" id="aboutSource">-</td></tr>
+            <tr><th>构建版本</th><td class="mono" id="aboutBuild">-</td></tr>
+            <tr><th>运行环境</th><td class="mono" id="aboutRuntime">-</td></tr>
+          </table>
+          <p style="color:var(--muted);font-size:12px;margin-top:14px">
+            声明：本项目基于上游 2dust/v2rayN 源码构建，遵循 GPL-3.0 许可。
+            容器化适配、端口默认值（HTTP 9777 / HTTPS 9888 / SOCKS5 9666）、
+            版本号规则（源码版本-日期.序号）及 HTTPS 配置页面为本项目附加改动。
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<script src="/console.js" defer></script>
+</body>
+</html>
