@@ -1,12 +1,10 @@
 name: Extract Console From Image
 
 on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Image tag to extract (e.g. 8.0.3-20261205.1)'
-        required: true
-        default: '8.0.3-20261205.1'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/extract-console.yml'
 
 jobs:
   extract:
@@ -19,7 +17,7 @@ jobs:
 
       - name: Pull image and capture console
         env:
-          TAG: ${{ inputs.tag }}
+          TAG: '8.0.3-20261205.1'
         run: |
           set -e
           IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/v2raynd:${TAG}"
@@ -48,6 +46,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: console-${{ inputs.tag }}
+          name: console-extracted
           path: out/
           if-no-files-found: warn
