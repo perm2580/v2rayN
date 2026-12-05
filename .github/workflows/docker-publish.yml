@@ -9,6 +9,7 @@ on:
       - 'v2rayN/v2rayN.WebAPI/**'
       - 'v2rayN/ServiceLib/**'
       - '.github/workflows/docker-publish.yml'
+      - 'README.md'
   workflow_dispatch:
 
 env:
