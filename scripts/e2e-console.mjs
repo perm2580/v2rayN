@@ -28,6 +28,8 @@ await shot('1-dashboard');
 
 // 1) 导入节点
 try {
+  await page.click('aside a[data-view="profiles"]');
+  await page.waitForTimeout(600);
   await page.click('#importProfilesBtn');
   await page.waitForTimeout(400);
   await page.fill('#f_content', 'vless://11111111-1111-1111-1111-111111111111@example.com:443?encryption=none&security=tls&sni=example.com&type=tcp#ImportTest');
