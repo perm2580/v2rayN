@@ -13,11 +13,8 @@ internal static class WebHttpsEndpoint
 
     public static void MapWebHttps(this WebApplication app)
     {
-        app.MapGet("/api/https/config", GetHttpsConfig)
-            .RequireAuthorization();
-
-        app.MapPost("/api/https/config", SaveHttpsConfig)
-            .RequireAuthorization();
+        app.MapGet("/api/https/config", GetHttpsConfig);
+        app.MapPost("/api/https/config", SaveHttpsConfig);
     }
 
     private static IResult GetHttpsConfig()
@@ -88,7 +85,6 @@ internal static class WebHttpsEndpoint
             }
             catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or FormatException)
             {
-                // Clean up bad files
                 try { File.Delete(certFile); File.Delete(keyFile); } catch { }
                 return Results.BadRequest(new { error = "cert_invalid", message = "Certificate or private key PEM is invalid." });
             }
@@ -124,7 +120,6 @@ internal static class WebHttpsEndpoint
         }
 
         // Restart container to apply Kestrel HTTPS change
-        // Docker restart policy will auto-restart us
         _ = Task.Run(() =>
         {
             Thread.Sleep(500);
