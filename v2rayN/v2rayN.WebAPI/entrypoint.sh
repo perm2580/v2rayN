@@ -1,8 +1,8 @@
 #!/bin/sh
 # v2rayN.WebAPI entrypoint
-# - Ensures SSL certificates exist (generates self-signed if missing)
-# - Configures Kestrel HTTP + HTTPS endpoints
-# - Starts v2rayN.WebAPI
+# - Configures HTTP + optional HTTPS endpoints
+# - Generates self-signed certificate if HTTPS enabled and no certs provided
+# - Falls back to HTTP-only if HTTPS certs unavailable
 set -eu
 
 SOURCE_VER="${V2RAYN_SOURCE_VERSION:-unknown}"
@@ -16,42 +16,65 @@ echo "  Build version  : ${BUILD_VER}"
 echo "================================================"
 echo ""
 
+# ========== Ports ==========
+HTTP_PORT="${V2RAYN_WEB_HTTP_PORT:-9777}"
+HTTPS_PORT="${V2RAYN_WEB_HTTPS_PORT:-9888}"
+HTTPS_ENABLED="${V2RAYN_WEB_HTTPS_ENABLED:-true}"
+PROXY_PORT="${V2RAYN_WEB_PROXY_PORT:-9666}"
+
+# ========== Certs ==========
 CERTS_DIR="${V2RAYN_WEB_CERTS_DIR:-/certs}"
 CERT_FILE="${V2RAYN_WEB_CERT_FILE:-${CERTS_DIR}/cert.pem}"
 KEY_FILE="${V2RAYN_WEB_KEY_FILE:-${CERTS_DIR}/key.pem}"
-HTTP_PORT="${V2RAYN_WEB_HTTP_PORT:-9777}"
-HTTPS_PORT="${V2RAYN_WEB_HTTPS_PORT:-9888}"
 
 mkdir -p "$CERTS_DIR"
 
-if [ -f "$CERT_FILE" ] && [ -f "$KEY_FILE" ]; then
-    echo "[entrypoint] Using existing certificates: ${CERT_FILE}"
-else
-    echo "[entrypoint] Generating self-signed certificate (10 years)..."
-    if command -v openssl >/dev/null 2>&1; then
-        openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
-            -keyout "$KEY_FILE" -out "$CERT_FILE" \
-            -subj "/C=CN/ST=Home/L=Home/O=v2rayN/OU=WebUI/CN=localhost" \
-            -addext "subjectAltName=DNS:localhost,DNS:*.local,IP:0.0.0.0,IP:127.0.0.1" 2>/dev/null \
-            || openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
-                -keyout "$KEY_FILE" -out "$CERT_FILE" \
-                -subj "/C=CN/ST=Home/L=Home/O=v2rayN/OU=WebUI/CN=localhost"
-        echo "[entrypoint] Self-signed certificate generated at ${CERTS_DIR}"
+# ========== HTTPS Setup ==========
+HTTPS_ACTIVE=false
+
+if [ "$HTTPS_ENABLED" = "true" ]; then
+    if [ -f "$CERT_FILE" ] && [ -f "$KEY_FILE" ]; then
+        echo "[entrypoint] HTTPS ON - Using existing certificates: ${CERT_FILE}"
+        HTTPS_ACTIVE=true
     else
-        echo "[entrypoint] ERROR: openssl not found and no certificates provided."
-        exit 1
+        echo "[entrypoint] HTTPS ON - Generating self-signed certificate (10 years)..."
+        if command -v openssl >/dev/null 2>&1; then
+            openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+                -keyout "$KEY_FILE" -out "$CERT_FILE" \
+                -subj "/C=CN/ST=Home/L=Home/O=v2rayN/OU=WebUI/CN=localhost" 2>/dev/null \
+                && echo "[entrypoint] Self-signed certificate generated at ${CERTS_DIR}" \
+                && HTTPS_ACTIVE=true \
+                || echo "[entrypoint] WARNING: Certificate generation failed, falling back to HTTP-only"
+        else
+            echo "[entrypoint] WARNING: openssl not found, falling back to HTTP-only"
+        fi
     fi
+else
+    echo "[entrypoint] HTTPS OFF (V2RAYN_WEB_HTTPS_ENABLED=false)"
 fi
 
-export Kestrel__Endpoints__http__Url="http://0.0.0.0:${HTTP_PORT}"
-export Kestrel__Endpoints__https__Url="https://0.0.0.0:${HTTPS_PORT}"
-export Kestrel__Endpoints__https__Certificate__Path="${CERT_FILE}"
-export Kestrel__Endpoints__https__Certificate__KeyPath="${KEY_FILE}"
+# ========== Configure Kestrel ==========
 unset ASPNETCORE_URLS
 
+if [ "$HTTPS_ACTIVE" = "true" ]; then
+    export Kestrel__Endpoints__http__Url="http://0.0.0.0:${HTTP_PORT}"
+    export Kestrel__Endpoints__https__Url="https://0.0.0.0:${HTTPS_PORT}"
+    export Kestrel__Endpoints__https__Certificate__Path="${CERT_FILE}"
+    export Kestrel__Endpoints__https__Certificate__KeyPath="${KEY_FILE}"
+else
+    export Kestrel__Endpoints__http__Url="http://0.0.0.0:${HTTP_PORT}"
+fi
+
+# ========== Start ==========
 echo "[entrypoint] Starting v2rayN.WebAPI..."
 echo "[entrypoint]   HTTP  : http://0.0.0.0:${HTTP_PORT}"
-echo "[entrypoint]   HTTPS : https://0.0.0.0:${HTTPS_PORT}"
-echo "[entrypoint]   SOCKS5: 0.0.0.0:${V2RAYN_WEB_PROXY_PORT:-9666}"
+if [ "$HTTPS_ACTIVE" = "true" ]; then
+    echo "[entrypoint]   HTTPS : https://0.0.0.0:${HTTPS_PORT} (self-signed ok for LAN)"
+else
+    echo "[entrypoint]   HTTPS : OFF"
+    echo "[entrypoint]   TIP   : Set V2RAYN_WEB_HTTPS_ENABLED=true + mount certs to /certs to enable"
+fi
+echo "[entrypoint]   SOCKS5: 0.0.0.0:${PROXY_PORT} (TCP+UDP)"
+echo ""
 
 exec /app/v2rayN.WebAPI "$@"
