@@ -12,30 +12,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Start image
+      - name: Start image and subscription source
         env:
-          TAG: '8.0.3-20261205.10'
+          TAG: '8.0.3-20261205.11'
         run: |
           set -e
+          mkdir -p /tmp/site
+          printf '%s' 'dmxlc3M6Ly8yMjIyMjIyMi0yMjIyLTIyMjItMjIyMi0yMjIyMjIyMjIyMjJAc3ViLmV4YW1wbGUuY29tOjQ0Mz9lbmNyeXB0aW9uPW5vbmUmc2VjdXJpdHk9dGxzJnNuaT1zdWIuZXhhbXBsZS5jb20mdHlwZT10Y3AjU3ViVGVzdA==' > /tmp/site/sub
+          (cd /tmp/site && nohup python3 -m http.server 19999 >/tmp/subserver.log 2>&1 &)
+          sleep 1
+          curl -s http://127.0.0.1:19999/sub; echo
           IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/v2raynd:${TAG}"
           docker pull "$IMAGE"
-          docker run -d --name console-e2e -p 19779:9777 -e V2RAYN_WEB_API_KEY=123456 "$IMAGE"
+          docker run -d --network host --name console-e2e -e V2RAYN_WEB_API_KEY=123456 "$IMAGE"
           for i in $(seq 1 40); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:19779/ || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9777/ || true)
             echo "attempt $i: / -> $code"
             [ "$code" = "200" ] && break
             sleep 2
           done
-          echo "== login api =="
-          curl -s -X POST http://127.0.0.1:19779/api/auth/login -H 'Content-Type: application/json' -d '{"key":"123456"}' -o login.json -w 'login=%{http_code}\n'
-          cat login.json; echo
+          curl -sS http://127.0.0.1:9777/ | grep -o '<title>[^<]*</title>' || true
+          curl -s -X POST http://127.0.0.1:9777/api/auth/login -H 'Content-Type: application/json' -d '{"key":"123456"}' -o login.json -w 'login=%{http_code}\n'
           TOKEN=$(jq -r '.data.token // .token // empty' login.json)
           echo "token_len=${#TOKEN}"
-          echo "== api checks =="
-          curl -s -o /dev/null -w 'status=%{http_code}\n' -H "Authorization: Bearer $TOKEN" http://127.0.0.1:19779/api/status
-          curl -s -o /dev/null -w 'profiles=%{http_code}\n' -H "Authorization: Bearer $TOKEN" http://127.0.0.1:19779/api/profiles
-          curl -s -o /dev/null -w 'https=%{http_code}\n' -H "Authorization: Bearer $TOKEN" http://127.0.0.1:19779/api/https/config
-          curl -s -o /dev/null -w 'about=%{http_code}\n' -H "Authorization: Bearer $TOKEN" http://127.0.0.1:19779/api/about
+          for p in status profiles subscriptions https/config about logs?limit=5; do
+            curl -s -o /dev/null -w "$p=%{http_code}\n" -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:9777/api/$p"
+          done
 
       - uses: actions/setup-node@v4
         with:
@@ -48,6 +50,9 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Run browser test
+        env:
+          BASE: 'http://127.0.0.1:9777'
+          KEY: '123456'
         run: node scripts/e2e-console.mjs
 
       - uses: actions/upload-artifact@v4
@@ -59,4 +64,4 @@ jobs:
 
       - name: Docker logs
         if: always()
-        run: docker logs console-e2e 2>&1 | tail -60 || true
+        run: docker logs console-e2e 2>&1 | tail -80 || true
