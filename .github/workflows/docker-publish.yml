@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 env:
-  DOCKER_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/v2rayND
+  DOCKER_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/v2raynd
   PLATFORM: linux/amd64
   SOURCE_VERSION: 8.0.3
 
