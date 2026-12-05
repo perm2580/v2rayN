@@ -35,11 +35,13 @@ jobs:
           SOURCE_VER=$(git describe --tags --abbrev=0 2>/dev/null || echo "0.0.0")
           SHORT_SHA=$(git rev-parse --short HEAD)
           DATE=$(date +%Y%m%d)
-          RUN_NUM="${{ github.run_number }}"
-          BUILD_VER="${SOURCE_VER}-${DATE}.${RUN_NUM}"
+          # 统计今天 main 分支的 commit 数作为当天序号
+          TODAY_SEQ=$(git log --since="midnight" --format="%H" main | wc -l | tr -d ' ')
+          BUILD_VER="${SOURCE_VER}-${DATE}.${TODAY_SEQ}"
           echo "source=${SOURCE_VER}" >> "$GITHUB_OUTPUT"
           echo "build=${BUILD_VER}" >> "$GITHUB_OUTPUT"
           echo "sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "Source: ${SOURCE_VER}  Date: ${DATE}  Seq: ${TODAY_SEQ}  => ${BUILD_VER}"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
