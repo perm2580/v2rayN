@@ -23,6 +23,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      actions: read
 
     steps:
       - name: Checkout repository
@@ -36,8 +37,13 @@ jobs:
         run: |
           SOURCE_VER="${{ env.SOURCE_VERSION }}"
           DATE=$(date +%Y%m%d)
-          # 统计今天的 push 次数作为当天序号（通过 workflow run 数量）
-          TODAY_RUNS=$(gh run list --workflow="Docker Build & Push" --created="${DATE}" --limit 100 2>/dev/null | grep -c "Docker Build & Push" || echo "0")
+          DATE_ISO=$(date -u +%Y-%m-%dT00:00:00Z)
+          # 用 GitHub API 查今天已经跑了多少次这个 workflow
+          TODAY_RUNS=$(curl -s \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/${{ github.workflow }}/runs?created>=${DATE_ISO}&per_page=100" \
+            | jq -r '.total_count // 0')
           TODAY_SEQ=$((TODAY_RUNS + 1))
           BUILD_VER="${SOURCE_VER}-${DATE}.${TODAY_SEQ}"
           echo "source=${SOURCE_VER}" >> "$GITHUB_OUTPUT"
