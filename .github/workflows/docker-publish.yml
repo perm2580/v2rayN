@@ -14,6 +14,7 @@ on:
 env:
   DOCKER_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/v2rayND
   PLATFORM: linux/amd64
+  SOURCE_VERSION: 8.0.3
 
 jobs:
   build-and-push:
@@ -28,20 +29,25 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-depth: 0
 
       - name: Get version info
         id: version
         run: |
-          SOURCE_VER=$(git describe --tags --abbrev=0 2>/dev/null || echo "0.0.0")
-          SHORT_SHA=$(git rev-parse --short HEAD)
+          SOURCE_VER="${{ env.SOURCE_VERSION }}"
           DATE=$(date +%Y%m%d)
-          # 统计今天 main 分支的 commit 数作为当天序号
-          TODAY_SEQ=$(git log --since="midnight" --format="%H" main | wc -l | tr -d ' ')
+          # 统计今天的 push 次数作为当天序号（通过 workflow run 数量）
+          TODAY_RUNS=$(gh run list --workflow="Docker Build & Push" --created="${DATE}" --limit 100 2>/dev/null | grep -c "Docker Build & Push" || echo "0")
+          TODAY_SEQ=$((TODAY_RUNS + 1))
           BUILD_VER="${SOURCE_VER}-${DATE}.${TODAY_SEQ}"
           echo "source=${SOURCE_VER}" >> "$GITHUB_OUTPUT"
           echo "build=${BUILD_VER}" >> "$GITHUB_OUTPUT"
-          echo "sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
-          echo "Source: ${SOURCE_VER}  Date: ${DATE}  Seq: ${TODAY_SEQ}  => ${BUILD_VER}"
+          echo ""
+          echo "=== Version Info ==="
+          echo "Source : ${SOURCE_VER}"
+          echo "Date   : ${DATE}"
+          echo "Seq    : ${TODAY_SEQ} (${TODAY_RUNS} prior runs today + 1)"
+          echo "Result : ${BUILD_VER}"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -55,16 +61,6 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.DOCKER_IMAGE }}
-          tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=${{ steps.version.outputs.build }}
-            type=raw,value=${{ steps.version.outputs.build }}-${{ steps.version.outputs.sha }}
-
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
@@ -72,8 +68,12 @@ jobs:
           file: ./v2rayN/v2rayN.WebAPI/Containerfile
           platforms: ${{ env.PLATFORM }}
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: |
+            ${{ env.DOCKER_IMAGE }}:latest
+            ${{ env.DOCKER_IMAGE }}:${{ steps.version.outputs.build }}
+          labels: |
+            org.opencontainers.image.source-version=${{ steps.version.outputs.source }}
+            org.opencontainers.image.version=${{ steps.version.outputs.build }}
           build-args: |
             SOURCE_VERSION=${{ steps.version.outputs.source }}
             BUILD_VERSION=${{ steps.version.outputs.build }}
@@ -87,8 +87,8 @@ jobs:
           echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "|-------|-------|" >> "$GITHUB_STEP_SUMMARY"
           echo "| Source Version | ${{ steps.version.outputs.source }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Build Version | **${{ steps.version.outputs.build }}** |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Image | ${{ env.DOCKER_IMAGE }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| **Build Version** | **${{ steps.version.outputs.build }}** |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Image | \`${{ env.DOCKER_IMAGE }}:${{ steps.version.outputs.build }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Platform | ${{ env.PLATFORM }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "**Run Command:**" >> "$GITHUB_STEP_SUMMARY"
