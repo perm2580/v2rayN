@@ -12,7 +12,6 @@ on:
   workflow_dispatch:
 
 env:
-  DOCKER_REGISTRY: docker.io
   DOCKER_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/v2rayND
   PLATFORM: linux/amd64
 
@@ -33,17 +32,14 @@ jobs:
       - name: Get version info
         id: version
         run: |
-          # Get upstream version from latest tag
           SOURCE_VER=$(git describe --tags --abbrev=0 2>/dev/null || echo "0.0.0")
           SHORT_SHA=$(git rev-parse --short HEAD)
           DATE=$(date +%Y%m%d)
           RUN_NUM="${{ github.run_number }}"
-          # Format: 8.0.3-20261205.1
           BUILD_VER="${SOURCE_VER}-${DATE}.${RUN_NUM}"
           echo "source=${SOURCE_VER}" >> "$GITHUB_OUTPUT"
           echo "build=${BUILD_VER}" >> "$GITHUB_OUTPUT"
           echo "sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
-          echo "Building: ${BUILD_VER} (${SHORT_SHA})"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -63,8 +59,6 @@ jobs:
         with:
           images: ${{ env.DOCKER_IMAGE }}
           tags: |
-            type=ref,event=branch
-            type=semver,pattern={{version}}
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=${{ steps.version.outputs.build }}
             type=raw,value=${{ steps.version.outputs.build }}-${{ steps.version.outputs.sha }}
@@ -95,12 +89,7 @@ jobs:
           echo "| Image | ${{ env.DOCKER_IMAGE }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Platform | ${{ env.PLATFORM }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "**Docker Pull Command:**" >> "$GITHUB_STEP_SUMMARY"
-          echo '```bash' >> "$GITHUB_STEP_SUMMARY"
-          echo "docker pull ${{ env.DOCKER_IMAGE }}:latest" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo '**Run Command:**' >> "$GITHUB_STEP_SUMMARY"
+          echo "**Run Command:**" >> "$GITHUB_STEP_SUMMARY"
           echo '```bash' >> "$GITHUB_STEP_SUMMARY"
           echo "docker run -d --name v2rayn -p 9777:9777 -p 9888:9888 -p 9666:9666 -p 9666:9666/udp -v ./data:/data -e V2RAYN_WEB_API_KEY=123456 ${{ env.DOCKER_IMAGE }}:latest" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"

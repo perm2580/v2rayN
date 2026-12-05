@@ -32,7 +32,6 @@ RUN NUGET_PACKAGES=/src/.packages/nuget dotnet publish v2rayN/v2rayN.WebAPI/v2ra
     -p:WebRepository="$WEB_REPOSITORY" \
     --output /out \
     && mkdir -p /runtime-data
-# Copy the complete upstream bin/ payload; do not curate or enumerate Core files here.
 COPY --from=core-assets /out/bin/ /out/bin/
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS runtime
@@ -40,31 +39,25 @@ ARG SOURCE_VERSION
 ARG BUILD_VERSION
 WORKDIR /app
 
-# OCI standard labels
-LABEL org.opencontainers.image.title="v2rayN Web" \
+LABEL org.opencontainers.image.title="v2rayND" \
       org.opencontainers.image.description="Headless Web management UI for v2rayN, adapted for NAS/docker environments" \
       org.opencontainers.image.source-version="${SOURCE_VERSION}" \
       org.opencontainers.image.version="${BUILD_VERSION}" \
       org.opencontainers.image.licenses="GPL-3.0"
 
-# Install openssl for self-signed certificate generation (APT-based runtime image)
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openssl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Prepare writable directories before dropping to non-root user
 RUN mkdir -p /certs /data \
     && chown -R 10001:10001 /app /certs /data
 
-# Copy published app + core bundle
 COPY --from=publish --chown=10001:10001 /out/ ./
 COPY --from=publish --chown=10001:10001 /runtime-data/ /data/
 
-# Copy entrypoint wrapper (generates certs + sets Kestrel HTTP/HTTPS endpoints)
 COPY v2rayN/v2rayN.WebAPI/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
-# Environment defaults (ports, paths, auto-start)
 ENV V2RAYN_DATA_HOME=/data \
     DOTNET_BUNDLE_EXTRACT_BASE_DIR=/data/.net-bundle \
     V2RAYN_WEB_HTTP_PORT=9777 \
