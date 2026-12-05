@@ -77,6 +77,21 @@ public sealed record ProfileExportRequest(
 
 public sealed record MoveProfilesRequest(string[] ProfileIds, string SubscriptionId);
 
+// ========== HTTPS / TLS Configuration ==========
+
+public sealed record HttpsConfigRequest(
+    bool Enabled,
+    string? CertificatePem = null,
+    string? PrivateKeyPem = null);
+
+public sealed record HttpsConfigView(
+    bool Enabled,
+    bool HasCertificates,
+    string? CertificateSubject = null,
+    DateTimeOffset? CertificateExpiry = null,
+    string Port = "9888",
+    bool RestartRequired = false);
+
 public sealed record SortProfilesRequest(string? SubscriptionId, string Column, bool Ascending);
 
 public sealed record MoveProfileRequest(string ProfileId, EMove Direction, int Position = -1);

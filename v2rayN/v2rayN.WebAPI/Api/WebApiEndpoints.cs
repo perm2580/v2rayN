@@ -33,6 +33,7 @@ public static class WebApiEndpoints
         MapSubscriptions(app);
         MapProfiles(app);
         MapSettings(app);
+        MapWebHttps(app);
         app.MapGet("/api/editor-options", () => ApiReplies.Ok(V2rayRuntime.GetEditorOptions(), ApiMessageKeys.CommonLoaded));
         MapCore(app);
         MapEvents(app);
