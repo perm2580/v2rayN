@@ -2,12 +2,31 @@
 
 const TOKEN_KEY = 'v2nd_token';
 const NAV_KEY = 'v2nd_nav_collapsed';
+const THEME_KEY = 'v2nd_theme';
 let token = localStorage.getItem(TOKEN_KEY) || '';
 let setupRequired = false;
 let lastStatus = null;
 
 const $ = (id) => document.getElementById(id);
 const isMobile = () => window.matchMedia('(max-width: 820px)').matches;
+
+const SUN_ICON = '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/>';
+const MOON_ICON = '<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/>';
+
+function applyTheme(theme) {
+  const dark = theme === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  const icon = $('themeIcon');
+  if (icon) icon.innerHTML = dark ? MOON_ICON : SUN_ICON;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', dark ? '#0e1117' : '#f4f6fb');
+}
+
+function toggleTheme() {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  localStorage.setItem(THEME_KEY, next);
+  applyTheme(next);
+}
 
 function toast(text, ms) {
   const el = $('toast');
@@ -301,6 +320,9 @@ async function loadAbout() {
 /* ---------- 事件绑定 ---------- */
 
 document.addEventListener('DOMContentLoaded', () => {
+  applyTheme(localStorage.getItem(THEME_KEY) || 'light');
+  $('themeBtn').addEventListener('click', toggleTheme);
+
   if (!isMobile() && localStorage.getItem(NAV_KEY) === '1') {
     document.body.classList.add('nav-collapsed');
   }
@@ -398,6 +420,12 @@ document.addEventListener('DOMContentLoaded', () => {
       toast('操作失败：' + e.message);
     }
   });
+
+  setInterval(() => {
+    if (token && !$('appView').classList.contains('hidden') && !$('view-dashboard').classList.contains('hidden')) {
+      loadStatus();
+    }
+  }, 15000);
 
   (async () => {
     if (token) {
