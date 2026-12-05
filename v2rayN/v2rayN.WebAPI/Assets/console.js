@@ -3,9 +3,13 @@
 const TOKEN_KEY = 'v2nd_token';
 const NAV_KEY = 'v2nd_nav_collapsed';
 const THEME_KEY = 'v2nd_theme';
+
 let token = localStorage.getItem(TOKEN_KEY) || '';
-let setupRequired = false;
+let setupInfo = { setupRequired: false, setupAllowedFromThisRequest: false, environmentKeyConfigured: false };
 let lastStatus = null;
+let subsCache = [];
+let profilesCache = [];
+let logsTimer = null;
 
 const $ = (id) => document.getElementById(id);
 const isMobile = () => window.matchMedia('(max-width: 820px)').matches;
@@ -30,16 +34,36 @@ function toggleTheme() {
 
 function toast(text, ms) {
   const el = $('toast');
+  if (!el) return;
   el.textContent = text;
   el.classList.remove('hidden');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.add('hidden'), ms || 2600);
+  toast._t = setTimeout(() => el.classList.add('hidden'), ms || 2800);
+}
+
+function showAlert(text) {
+  const bar = $('alertBar');
+  if (!bar) return;
+  $('alertText').textContent = text;
+  bar.classList.remove('hidden');
+}
+
+function hideAlert() {
+  const bar = $('alertBar');
+  if (bar) bar.classList.add('hidden');
 }
 
 function escapeHtml(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function errText(data, res) {
+  if (data && (data.code || data.messageKey || data.error)) {
+    return data.code || data.messageKey || data.error;
+  }
+  return 'HTTP ' + (res ? res.status : '?');
 }
 
 async function api(path, options) {
@@ -56,15 +80,15 @@ async function api(path, options) {
   if (text) {
     try { data = JSON.parse(text); } catch (e) { data = { raw: text }; }
   }
-  if (res.status === 401) {
+  const isAuthCall = path.indexOf('/api/auth/login') === 0 || path.indexOf('/api/setup') === 0;
+  if (res.status === 401 && !isAuthCall) {
     token = '';
     localStorage.removeItem(TOKEN_KEY);
     showLogin();
-    throw new Error('unauthorized');
+    throw new Error('登录已失效，请重新登录');
   }
   if (!res.ok) {
-    const msg = (data && (data.error || data.code || data.message)) || ('HTTP ' + res.status);
-    throw new Error(msg);
+    throw new Error(errText(data, res));
   }
   return data;
 }
@@ -83,45 +107,69 @@ function showLogin() {
 async function detectSetup() {
   try {
     const st = await api('/api/setup/status');
-    setupRequired = !!(st && st.setupRequired);
+    setupInfo = {
+      setupRequired: !!(st && st.setupRequired),
+      setupAllowedFromThisRequest: !!(st && st.setupAllowedFromThisRequest),
+      environmentKeyConfigured: !!(st && st.environmentKeyConfigured),
+    };
   } catch (e) {
-    setupRequired = false;
+    setupInfo = { setupRequired: false, setupAllowedFromThisRequest: false, environmentKeyConfigured: false };
   }
-  $('confirmWrap').classList.toggle('hidden', !setupRequired);
-  $('loginTitle').textContent = setupRequired ? '初始化管理密码' : 'v2rayND 控制台';
-  $('loginHint').textContent = setupRequired
-    ? '首次使用，请设置管理密码（至少 6 位）'
-    : '请输入管理密码登录';
-  $('loginBtn').textContent = setupRequired ? '设置并登录' : '登录';
-  $('keyInput').setAttribute('autocomplete', setupRequired ? 'new-password' : 'current-password');
+  const needSetup = setupInfo.setupRequired;
+  $('confirmWrap').classList.toggle('hidden', !needSetup);
+  $('loginTitle').textContent = needSetup ? '初始化管理密码' : 'v2rayND 控制台';
+  if (needSetup && !setupInfo.setupAllowedFromThisRequest) {
+    $('loginHint').textContent = '当前访问来源不允许在网页内初始化密码';
+    $('loginBtn').textContent = '设置并登录';
+    $('loginHint').textContent += '。请在容器环境变量设置 V2RAYN_WEB_API_KEY 后重启（本镜像默认 123456）。';
+  } else if (needSetup) {
+    $('loginHint').textContent = '首次使用，请设置管理密码（至少 6 位）';
+    $('loginBtn').textContent = '设置并登录';
+  } else {
+    $('loginHint').textContent = '请输入管理密码登录';
+    $('loginBtn').textContent = '登录';
+  }
+  $('keyInput').setAttribute('autocomplete', needSetup ? 'new-password' : 'current-password');
 }
 
 async function doLogin() {
   const key = $('keyInput').value;
   const msg = $('loginMsg');
   msg.className = 'msg';
-  if (!key || key.length < 6) {
+  if (!key) {
+    msg.textContent = '请输入管理密码';
+    msg.classList.add('err');
+    return;
+  }
+  if (setupInfo.setupRequired && key.length < 6) {
     msg.textContent = '密码至少 6 位';
+    msg.classList.add('err');
+    return;
+  }
+  if (setupInfo.setupRequired && !setupInfo.setupAllowedFromThisRequest) {
+    msg.textContent = '当前来源无法在网页初始化，请在容器设置 V2RAYN_WEB_API_KEY 后重启。';
     msg.classList.add('err');
     return;
   }
   $('loginBtn').disabled = true;
   try {
     let data;
-    if (setupRequired) {
+    if (setupInfo.setupRequired) {
       const confirmKey = $('keyConfirm').value;
       if (confirmKey !== key) throw new Error('两次输入的密码不一致');
       data = await api('/api/setup', { method: 'POST', body: { key, confirmKey } });
     } else {
       data = await api('/api/auth/login', { method: 'POST', body: { key } });
     }
-    const t = data && data.data && data.data.token;
+    const t = (data && data.data && data.data.token) || (data && data.token);
     if (!t) throw new Error('登录响应缺少 token');
     token = t;
     localStorage.setItem(TOKEN_KEY, t);
+    hideAlert();
     await enterApp();
   } catch (e) {
-    msg.textContent = e.message === 'management_key_invalid' ? '密码错误' : e.message;
+    const m = e.message === 'management_key_invalid' ? '密码错误' : e.message;
+    msg.textContent = m;
     msg.classList.add('err');
   } finally {
     $('loginBtn').disabled = false;
@@ -133,20 +181,24 @@ async function doLogout() {
   try { await api('/api/auth/logout', { method: 'POST' }); } catch (e) { /* ignore */ }
   token = '';
   localStorage.removeItem(TOKEN_KEY);
+  stopLogsTimer();
   showLogin();
 }
 
-/* ---------- 主界面 ---------- */
+/* ---------- 视图切换 ---------- */
+
+const VIEWS = ['dashboard', 'subscriptions', 'profiles', 'logs', 'https', 'about'];
 
 async function enterApp() {
   $('loginView').classList.add('hidden');
   $('appView').classList.remove('hidden');
-  await Promise.all([loadStatus(), loadProfiles(), loadHttps()]);
+  await Promise.all([loadStatus(), loadSubscriptions(), loadProfiles(), loadHttps()]);
 }
 
 function switchView(name) {
-  ['dashboard', 'profiles', 'https', 'about'].forEach((v) => {
-    $('view-' + v).classList.toggle('hidden', v !== name);
+  VIEWS.forEach((v) => {
+    const el = $('view-' + v);
+    if (el) el.classList.toggle('hidden', v !== name);
   });
   document.querySelectorAll('aside a').forEach((a) => {
     a.classList.toggle('active', a.dataset.view === name);
@@ -155,21 +207,58 @@ function switchView(name) {
   closeMenus();
   window.scrollTo(0, 0);
   if (name === 'dashboard') loadStatus();
+  if (name === 'subscriptions') loadSubscriptions();
   if (name === 'profiles') loadProfiles();
   if (name === 'https') loadHttps();
   if (name === 'about') loadAbout();
+  if (name === 'logs') { loadLogs(); startLogsTimer(); } else { stopLogsTimer(); }
 }
 
 function openMenu(panelId) {
   const target = $(panelId);
+  if (!target) return;
   const willOpen = !target.classList.contains('open');
   closeMenus();
   if (willOpen) target.classList.add('open');
 }
 
 function closeMenus() {
-  ['bellPanel', 'userPanel'].forEach((id) => $(id).classList.remove('open'));
+  ['bellPanel', 'userPanel'].forEach((id) => { const el = $(id); if (el) el.classList.remove('open'); });
 }
+
+/* ---------- 通用弹窗 ---------- */
+
+let modalHandler = null;
+
+function openModal(title, bodyHtml, okText, handler) {
+  $('modalTitle').textContent = title;
+  $('modalBody').innerHTML = bodyHtml;
+  $('modalOk').textContent = okText || '确定';
+  $('modalOk').disabled = false;
+  modalHandler = handler;
+  $('modal').classList.remove('hidden');
+}
+
+function closeModal() {
+  $('modal').classList.add('hidden');
+  $('modalBody').innerHTML = '';
+  modalHandler = null;
+}
+
+async function submitModal() {
+  if (!modalHandler) return;
+  $('modalOk').disabled = true;
+  try {
+    const keep = await modalHandler();
+    if (keep !== false) closeModal();
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    $('modalOk').disabled = false;
+  }
+}
+
+/* ---------- 仪表盘 ---------- */
 
 const STAT_ICONS = {
   core: '<circle cx="12" cy="12" r="3.4"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.2 5.2l2.8 2.8M16 16l2.8 2.8M18.8 5.2L16 8M8 16l-2.8 2.8"/>',
@@ -200,15 +289,10 @@ function fmtBytes(n) {
 
 function renderNotices(s, listeners) {
   const notices = [];
-  if (s.coreRunning) {
-    notices.push({ tone: 'ok', text: '内核运行中' + (s.coreType ? ' · ' + s.coreType : '') });
-  } else {
-    notices.push({ tone: 'warn', text: '内核已停止，代理服务未生效' });
-  }
-  if (!s.currentProfileName) {
-    notices.push({ tone: 'warn', text: '尚未选择节点配置' });
-  }
-  listeners.forEach((l) => {
+  if (s.coreRunning) notices.push({ tone: 'ok', text: '内核运行中' + (s.coreType ? ' · ' + s.coreType : '') });
+  else notices.push({ tone: 'warn', text: '内核已停止，代理服务未生效' });
+  if (!s.currentProfileName) notices.push({ tone: 'warn', text: '尚未选择节点配置' });
+  (listeners || []).forEach((l) => {
     if (!l.listening) notices.push({ tone: 'err', text: (l.name || '监听器') + ' 未监听 ' + (l.listenAddress || '') + ':' + (l.port || '') });
   });
   $('bellDot').classList.toggle('hidden', notices.every((n) => n.tone === 'ok'));
@@ -245,7 +329,7 @@ async function loadStatus() {
           '</div><div class="sub mono">' + escapeHtml(l.listenAddress || '') + ':' + escapeHtml(l.port || '') +
           '</div></div><span class="badge ' + (l.listening ? 'ok' : '') + '">' +
           (l.listening ? '监听中' : '未监听') + '</span></div>').join('')
-      : '<div class="muted" style="font-size:13px;padding:6px 2px">暂无监听信息</div>';
+      : '<div class="empty-state">暂无监听信息</div>';
 
     $('infoCoreType').textContent = s.coreType || '-';
     $('infoVersion').textContent = s.webVersion || '-';
@@ -255,37 +339,285 @@ async function loadStatus() {
 
     renderNotices(s, listeners);
   } catch (e) {
-    if (e.message !== 'unauthorized') toast('状态获取失败：' + e.message);
+    if (e.message.indexOf('重新登录') === -1) toast('状态获取失败：' + e.message);
   }
+}
+
+/* ---------- 订阅 ---------- */
+
+function intervalLabel(min) {
+  const m = Number(min || 0);
+  if (!m) return '手动';
+  if (m < 60) return m + ' 分钟';
+  if (m % 60 === 0) return (m / 60) + ' 小时';
+  return m + ' 分钟';
+}
+
+async function loadSubscriptions() {
+  const body = $('subBody');
+  const empty = $('subEmpty');
+  body.innerHTML = '<tr><td colspan="5" class="muted">加载中…</td></tr>';
+  try {
+    const res = await api('/api/subscriptions');
+    subsCache = res.data || [];
+    empty.classList.toggle('hidden', subsCache.length > 0);
+    body.innerHTML = subsCache.map((s) =>
+      '<tr>' +
+      '<td class="name-cell">' + escapeHtml(s.remarks || s.id) + '</td>' +
+      '<td class="url-cell mono" title="' + escapeHtml(s.url) + '">' + escapeHtml(s.url) + '</td>' +
+      '<td>' + escapeHtml(intervalLabel(s.autoUpdateInterval)) + '</td>' +
+      '<td>' + (s.enabled ? '<span class="badge ok">启用</span>' : '<span class="badge warn">停用</span>') + '</td>' +
+      '<td class="actions-cell"><span class="cell-actions">' +
+      '<button class="sm ghost" data-sub-action="update" data-id="' + escapeHtml(s.id) + '">更新</button>' +
+      '<button class="sm" data-sub-action="edit" data-id="' + escapeHtml(s.id) + '">编辑</button>' +
+      '<button class="sm danger" data-sub-action="delete" data-id="' + escapeHtml(s.id) + '">删除</button>' +
+      '</span></td></tr>').join('');
+  } catch (e) {
+    body.innerHTML = '';
+    empty.classList.remove('hidden');
+    empty.textContent = '订阅加载失败：' + e.message;
+  }
+}
+
+function subModal(s) {
+  const editing = !!s;
+  openModal(editing ? '编辑订阅' : '添加订阅',
+    '<div class="field"><label for="f_remarks">名称</label>' +
+    '<input id="f_remarks" placeholder="例如：机场 A" value="' + escapeHtml(editing ? s.remarks : '') + '"></div>' +
+    '<div class="field"><label for="f_url">订阅链接</label>' +
+    '<input id="f_url" placeholder="https://..." value="' + escapeHtml(editing ? s.url : '') + '"></div>' +
+    '<div class="field"><label for="f_memo">备注（可选）</label>' +
+    '<input id="f_memo" value="' + escapeHtml(editing ? (s.memo || '') : '') + '"></div>',
+    editing ? '保存' : '添加',
+    async () => {
+      const remarks = $('f_remarks').value.trim();
+      const url = $('f_url').value.trim();
+      const memo = $('f_memo').value.trim();
+      if (!remarks) { toast('请填写名称'); return false; }
+      if (!url) { toast('请填写订阅链接'); return false; }
+      if (editing) {
+        const payload = Object.assign({}, {
+          remarks: remarks,
+          url: url,
+          moreUrl: s.moreUrl,
+          enabled: s.enabled,
+          userAgent: s.userAgent,
+          requestHeaders: s.requestHeaders,
+          filter: s.filter,
+          autoUpdateInterval: s.autoUpdateInterval,
+          convertTarget: s.convertTarget,
+          memo: memo,
+          sort: s.sort,
+          prevProfile: s.prevProfile,
+          nextProfile: s.nextProfile,
+          preSocksPort: s.preSocksPort,
+          customCoreType: s.customCoreType,
+          preResolver: s.preResolver,
+        });
+        await api('/api/subscriptions/' + encodeURIComponent(s.id), { method: 'PUT', body: payload });
+        toast('订阅已保存');
+      } else {
+        const r = await api('/api/subscriptions', {
+          method: 'POST',
+          body: { remarks: remarks, url: url, memo: memo || null, enabled: true },
+        });
+        toast('订阅已添加，正在拉取节点…');
+        const newId = r && r.data && (r.data.id || (r.data.data && r.data.data.id));
+        if (newId) triggerSubUpdate(newId);
+      }
+      loadSubscriptions();
+      if (!editing) setTimeout(() => { loadProfiles(); loadStatus(); loadSubscriptions(); }, 5000);
+    });
+}
+
+async function triggerSubUpdate(id) {
+  try {
+    await api('/api/subscriptions/' + encodeURIComponent(id) + '/update', { method: 'POST' });
+    setTimeout(() => { loadProfiles(); loadStatus(); loadSubscriptions(); }, 5000);
+  } catch (e) {
+    toast('更新失败：' + e.message);
+  }
+}
+
+async function updateAllSubscriptions() {
+  try {
+    await api('/api/subscriptions/update', { method: 'POST', body: { subscriptionId: null, useProxy: false } });
+    toast('已开始更新全部订阅，稍后自动刷新…', 3600);
+    setTimeout(() => { loadProfiles(); loadStatus(); loadSubscriptions(); }, 6000);
+  } catch (e) {
+    toast('更新失败：' + e.message);
+  }
+}
+
+async function deleteSubscription(id) {
+  const s = subsCache.find((x) => x.id === id);
+  if (!confirm('删除订阅「' + (s ? s.remarks : id) + '」？')) return;
+  try {
+    await api('/api/subscriptions/' + encodeURIComponent(id), { method: 'DELETE' });
+    toast('已删除');
+    loadSubscriptions();
+    loadStatus();
+  } catch (e) {
+    toast('删除失败：' + e.message);
+  }
+}
+
+/* ---------- 节点 ---------- */
+
+function delayLabel(p) {
+  if (!p || p.delay === undefined || p.delay === null || p.delay <= 0) return '—';
+  return p.delay + ' ms';
 }
 
 async function loadProfiles() {
   const body = $('profileBody');
   const empty = $('profileEmpty');
-  body.innerHTML = '<tr><td colspan="6" class="muted">加载中…</td></tr>';
+  body.innerHTML = '<tr><td colspan="8" class="muted">加载中…</td></tr>';
   try {
     const res = await api('/api/profiles');
-    const list = res.data || [];
-    empty.classList.toggle('hidden', list.length > 0);
-    if (!list.length) {
-      body.innerHTML = '';
-      return;
-    }
-    body.innerHTML = list.map((p) =>
-      '<tr><td class="name-cell">' + escapeHtml(p.remarks || p.indexId) + '</td>' +
+    profilesCache = res.data || [];
+    empty.classList.toggle('hidden', profilesCache.length > 0);
+    body.innerHTML = profilesCache.map((p) =>
+      '<tr>' +
+      '<td class="name-cell">' + escapeHtml(p.remarks || p.indexId) + '</td>' +
       '<td class="mono">' + escapeHtml(p.protocol || '-') + '</td>' +
       '<td class="mono">' + escapeHtml(p.address || '-') + '</td>' +
       '<td class="mono">' + escapeHtml(p.port || '-') + '</td>' +
+      '<td>' + escapeHtml(p.subscriptionName || '-') + '</td>' +
+      '<td class="mono">' + escapeHtml(delayLabel(p)) + '</td>' +
       '<td>' + (p.isCurrent ? '<span class="badge ok">当前</span>' : '<span class="muted">-</span>') + '</td>' +
-      '<td>' + (p.isCurrent
-        ? '<button disabled>使用中</button>'
-        : '<button data-select="' + escapeHtml(p.indexId) + '">使用</button>') + '</td></tr>').join('');
+      '<td class="actions-cell"><span class="cell-actions">' +
+      (p.isCurrent ? '' : '<button class="sm primary" data-prof-action="select" data-id="' + escapeHtml(p.indexId) + '">使用</button>') +
+      '<button class="sm ghost" data-prof-action="latency" data-id="' + escapeHtml(p.indexId) + '">测速</button>' +
+      '<button class="sm" data-prof-action="edit" data-id="' + escapeHtml(p.indexId) + '">编辑</button>' +
+      '<button class="sm danger" data-prof-action="delete" data-id="' + escapeHtml(p.indexId) + '">删除</button>' +
+      '</span></td></tr>').join('');
   } catch (e) {
     body.innerHTML = '';
     empty.classList.remove('hidden');
-    empty.textContent = '加载失败：' + e.message;
+    empty.textContent = '节点加载失败：' + e.message;
   }
 }
+
+function openImportModal() {
+  openModal('导入节点',
+    '<div class="field"><label for="f_content">粘贴分享链接或订阅内容</label>' +
+    '<textarea id="f_content" style="min-height:180px" placeholder="支持每行一个 vmess:// / vless:// / trojan:// / ss:// 链接，或 Base64 订阅内容"></textarea></div>',
+    '导入',
+    async () => {
+      const content = $('f_content').value.trim();
+      if (!content) { toast('请粘贴内容'); return false; }
+      await api('/api/profiles/import', {
+        method: 'POST',
+        body: { content: content, subscriptionId: null, isSubscription: false },
+      });
+      toast('导入完成');
+      loadProfiles();
+      loadStatus();
+    });
+}
+
+async function selectProfile(id) {
+  try {
+    await api('/api/profiles/' + encodeURIComponent(id) + '/select', { method: 'POST' });
+    toast('已切换节点');
+    loadProfiles();
+    loadStatus();
+  } catch (e) {
+    toast('切换失败：' + e.message);
+  }
+}
+
+async function testLatency(id) {
+  try {
+    await api('/api/profiles/' + encodeURIComponent(id) + '/latency', { method: 'POST' });
+    toast('已开始测速…');
+    setTimeout(loadProfiles, 3500);
+  } catch (e) {
+    toast('测速失败：' + e.message);
+  }
+}
+
+async function editProfile(id) {
+  try {
+    const res = await api('/api/profiles/' + encodeURIComponent(id));
+    const item = res.data || {};
+    openModal('编辑节点',
+      '<div class="field"><label for="f_remark">名称</label>' +
+      '<input id="f_remark" value="' + escapeHtml(item.remarks || '') + '"></div>' +
+      '<div class="field"><label>地址 / 端口</label>' +
+      '<input disabled value="' + escapeHtml((item.address || '') + ':' + (item.port || '')) + '"></div>',
+      '保存',
+      async () => {
+        const remarks = $('f_remark').value.trim();
+        if (!remarks) { toast('请填写名称'); return false; }
+        item.remarks = remarks;
+        await api('/api/profiles/' + encodeURIComponent(id), { method: 'PUT', body: item });
+        toast('已保存');
+        loadProfiles();
+      });
+  } catch (e) {
+    toast('读取节点失败：' + e.message);
+  }
+}
+
+async function deleteProfile(id) {
+  const p = profilesCache.find((x) => x.indexId === id);
+  if (!confirm('删除节点「' + (p ? p.remarks : id) + '」？')) return;
+  try {
+    await api('/api/profiles', { method: 'DELETE', body: { profileIds: [id] } });
+    toast('已删除');
+    loadProfiles();
+    loadStatus();
+  } catch (e) {
+    toast('删除失败：' + e.message);
+  }
+}
+
+/* ---------- 日志 ---------- */
+
+function startLogsTimer() {
+  stopLogsTimer();
+  logsTimer = setInterval(loadLogs, 5000);
+}
+
+function stopLogsTimer() {
+  if (logsTimer) { clearInterval(logsTimer); logsTimer = null; }
+}
+
+async function loadLogs() {
+  const box = $('logList');
+  try {
+    const res = await api('/api/logs?limit=200');
+    const items = res.data || [];
+    if (!items.length) {
+      box.innerHTML = '<div class="empty-state">暂无日志</div>';
+      return;
+    }
+    const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+    box.innerHTML = items.map((l) => {
+      const t = l.timestamp ? String(l.timestamp).replace('T', ' ').slice(11, 19) : '';
+      return '<div class="log-item"><span class="log-time">' + escapeHtml(t) + '</span>' +
+        '<span class="log-src">' + escapeHtml(l.source || '') + '</span>' +
+        '<span class="log-msg">' + escapeHtml(l.message || '') + '</span></div>';
+    }).join('');
+    if (atBottom) box.scrollTop = box.scrollHeight;
+  } catch (e) {
+    box.innerHTML = '<div class="empty-state">日志加载失败：' + escapeHtml(e.message) + '</div>';
+  }
+}
+
+async function clearLogs() {
+  try {
+    await api('/api/logs', { method: 'DELETE' });
+    toast('日志已清空');
+    loadLogs();
+  } catch (e) {
+    toast('清空失败：' + e.message);
+  }
+}
+
+/* ---------- HTTPS / 关于 ---------- */
 
 async function loadHttps() {
   try {
@@ -302,7 +634,7 @@ async function loadHttps() {
       badge.className = 'badge';
     }
   } catch (e) {
-    if (e.message !== 'unauthorized') toast('HTTPS 状态读取失败：' + e.message);
+    if (e.message.indexOf('重新登录') === -1) toast('HTTPS 状态读取失败：' + e.message);
   }
 }
 
@@ -312,39 +644,41 @@ async function loadAbout() {
     $('aboutSource').textContent = a.sourceVersion || '-';
     $('aboutBuild').textContent = a.buildVersion || '-';
     if (lastStatus) $('aboutRuntime').textContent = lastStatus.runtime || '-';
-  } catch (e) {
-    /* 非关键 */
-  }
+  } catch (e) { /* 非关键 */ }
 }
 
 /* ---------- 事件绑定 ---------- */
 
+function on(id, evt, fn) {
+  const el = $(id);
+  if (el) el.addEventListener(evt, fn);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   applyTheme(localStorage.getItem(THEME_KEY) || 'light');
-  $('themeBtn').addEventListener('click', toggleTheme);
+  on('themeBtn', 'click', toggleTheme);
+  on('alertClose', 'click', hideAlert);
 
   if (!isMobile() && localStorage.getItem(NAV_KEY) === '1') {
     document.body.classList.add('nav-collapsed');
   }
 
-  $('loginBtn').addEventListener('click', doLogin);
-  $('keyInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
-  $('keyConfirm').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+  on('loginBtn', 'click', doLogin);
+  ['keyInput', 'keyConfirm'].forEach((id) => on(id, 'keydown', (e) => { if (e.key === 'Enter') doLogin(); }));
 
-  $('menuBtn').addEventListener('click', () => {
-    if (isMobile()) {
-      document.body.classList.toggle('nav-open');
-    } else {
+  on('menuBtn', 'click', () => {
+    if (isMobile()) document.body.classList.toggle('nav-open');
+    else {
       const collapsed = document.body.classList.toggle('nav-collapsed');
       localStorage.setItem(NAV_KEY, collapsed ? '1' : '0');
     }
   });
-  $('overlay').addEventListener('click', () => document.body.classList.remove('nav-open'));
+  on('overlay', 'click', () => document.body.classList.remove('nav-open'));
 
-  $('bellBtn').addEventListener('click', (e) => { e.stopPropagation(); openMenu('bellPanel'); });
-  $('avatarBtn').addEventListener('click', (e) => { e.stopPropagation(); openMenu('userPanel'); });
-  $('bellPanel').addEventListener('click', (e) => e.stopPropagation());
-  $('userPanel').addEventListener('click', (e) => {
+  on('bellBtn', 'click', (e) => { e.stopPropagation(); openMenu('bellPanel'); });
+  on('avatarBtn', 'click', (e) => { e.stopPropagation(); openMenu('userPanel'); });
+  on('bellPanel', 'click', (e) => e.stopPropagation());
+  on('userPanel', 'click', (e) => {
     e.stopPropagation();
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
@@ -356,6 +690,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key === 'Escape') {
       closeMenus();
       document.body.classList.remove('nav-open');
+      closeModal();
     }
   });
 
@@ -363,37 +698,64 @@ document.addEventListener('DOMContentLoaded', () => {
     a.addEventListener('click', () => switchView(a.dataset.view));
   });
 
-  $('refreshBtn').addEventListener('click', () => { loadStatus(); loadProfiles(); toast('已刷新'); });
+  on('refreshBtn', 'click', () => { loadStatus(); loadSubscriptions(); loadProfiles(); toast('已刷新'); });
+  on('refreshProfilesBtn', 'click', () => { loadProfiles(); toast('已刷新'); });
 
-  $('startCore').addEventListener('click', async () => {
-    try { const r = await api('/api/core/start', { method: 'POST' }); toast(r.messageKey || '已启动'); loadStatus(); }
+  on('startCore', 'click', async () => {
+    try { await api('/api/core/start', { method: 'POST' }); toast('已启动'); loadStatus(); }
     catch (e) { toast('启动失败：' + e.message); }
   });
-  $('stopCore').addEventListener('click', async () => {
-    try { const r = await api('/api/core/stop', { method: 'POST' }); toast(r.messageKey || '已停止'); loadStatus(); }
+  on('stopCore', 'click', async () => {
+    try { await api('/api/core/stop', { method: 'POST' }); toast('已停止'); loadStatus(); }
     catch (e) { toast('停止失败：' + e.message); }
   });
-  $('restartCore').addEventListener('click', async () => {
-    try { const r = await api('/api/core/restart', { method: 'POST' }); toast(r.messageKey || '已重启'); loadStatus(); }
+  on('restartCore', 'click', async () => {
+    try { await api('/api/core/restart', { method: 'POST' }); toast('已重启'); loadStatus(); }
     catch (e) { toast('重启失败：' + e.message); }
   });
 
-  $('profileBody').addEventListener('click', async (e) => {
-    const btn = e.target.closest('button[data-select]');
+  /* 订阅事件 */
+  on('addSubBtn', 'click', () => subModal(null));
+  on('updateAllSubs', 'click', updateAllSubscriptions);
+  on('dashUpdateSubs', 'click', updateAllSubscriptions);
+  on('subBody', 'click', (e) => {
+    const btn = e.target.closest('button[data-sub-action]');
     if (!btn) return;
-    btn.disabled = true;
-    try {
-      await api('/api/profiles/' + encodeURIComponent(btn.dataset.select) + '/select', { method: 'POST' });
-      toast('已切换配置');
-      loadProfiles();
-      loadStatus();
-    } catch (err) {
-      toast('切换失败：' + err.message);
-      btn.disabled = false;
+    const id = btn.dataset.id;
+    if (btn.dataset.subAction === 'update') triggerSubUpdate(id);
+    if (btn.dataset.subAction === 'edit') {
+      const s = subsCache.find((x) => x.id === id);
+      if (s) subModal(s);
     }
+    if (btn.dataset.subAction === 'delete') deleteSubscription(id);
   });
 
-  $('httpsEnable').addEventListener('click', async () => {
+  /* 节点事件 */
+  on('importProfilesBtn', 'click', openImportModal);
+  on('dashImport', 'click', openImportModal);
+  on('profileBody', 'click', (e) => {
+    const btn = e.target.closest('button[data-prof-action]');
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const action = btn.dataset.profAction;
+    if (action === 'select') selectProfile(id);
+    if (action === 'latency') testLatency(id);
+    if (action === 'edit') editProfile(id);
+    if (action === 'delete') deleteProfile(id);
+  });
+
+  /* 日志事件 */
+  on('refreshLogsBtn', 'click', loadLogs);
+  on('clearLogsBtn', 'click', clearLogs);
+
+  /* 弹窗事件 */
+  on('modalClose', 'click', closeModal);
+  on('modalCancel', 'click', closeModal);
+  on('modalOk', 'click', submitModal);
+  on('modal', 'click', (e) => { if (e.target === $('modal')) closeModal(); });
+
+  /* HTTPS */
+  on('httpsEnable', 'click', async () => {
     const certificatePem = $('certPem').value.trim();
     const privateKeyPem = $('keyPem').value.trim();
     if (!certificatePem || !privateKeyPem) {
@@ -402,23 +764,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (!confirm('保存后容器会自动重启以生效，确定继续？')) return;
     try {
-      await api('/api/https/config', {
-        method: 'POST',
-        body: { enabled: true, certificatePem, privateKeyPem },
-      });
+      await api('/api/https/config', { method: 'POST', body: { enabled: true, certificatePem: certificatePem, privateKeyPem: privateKeyPem } });
       toast('已保存，容器重启中…', 4000);
-    } catch (e) {
-      toast('保存失败：' + e.message);
-    }
+    } catch (e) { toast('保存失败：' + e.message); }
   });
-  $('httpsDisable').addEventListener('click', async () => {
+  on('httpsDisable', 'click', async () => {
     if (!confirm('关闭 HTTPS 并重启容器？')) return;
     try {
       await api('/api/https/config', { method: 'POST', body: { enabled: false } });
       toast('已关闭，容器重启中…', 4000);
-    } catch (e) {
-      toast('操作失败：' + e.message);
-    }
+    } catch (e) { toast('操作失败：' + e.message); }
+  });
+
+  window.addEventListener('error', (e) => {
+    const msg = (e && e.message) ? e.message : '页面脚本异常';
+    showAlert('页面脚本异常：' + msg);
   });
 
   setInterval(() => {
@@ -429,12 +789,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   (async () => {
     if (token) {
-      try {
-        await enterApp();
-        return;
-      } catch (e) {
-        /* fall through to login */
-      }
+      try { await enterApp(); return; } catch (e) { /* fall through */ }
     }
     await detectSetup();
     showLogin();

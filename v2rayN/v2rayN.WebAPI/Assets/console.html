@@ -29,7 +29,7 @@ html,body{margin:0;min-height:100%}
 body{background:var(--bg);color:var(--text);
   font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   -webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
-button,input,textarea{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:10px;background:var(--panel2);padding:9px 14px;transition:.16s;line-height:1.2}
 button:hover{background:var(--panel3)}
 button:active{transform:translateY(1px)}
@@ -37,9 +37,10 @@ button.primary{background:var(--accent);color:#fff;font-weight:600;box-shadow:0 
 button.primary:hover{background:var(--accent2)}
 button.danger{background:var(--err-soft);color:var(--err)}
 button.ghost{background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+button.sm{padding:6px 11px;font-size:12px;border-radius:8px}
 button:disabled{opacity:.5;cursor:not-allowed}
-input,textarea{width:100%;background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:11px 13px;outline:none;transition:.16s}
-input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+input,textarea,select{width:100%;background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:11px 13px;outline:none;transition:.16s}
+input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 textarea{min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;resize:vertical}
 .hidden{display:none!important}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
@@ -57,11 +58,13 @@ textarea{min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font
   display:flex;align-items:center;justify-content:center;font-weight:800;font-size:21px;color:#fff;margin-bottom:16px;
   box-shadow:0 8px 20px rgba(47,107,255,.3)}
 .auth-card h1{margin:0 0 4px;font-size:21px;letter-spacing:.2px}
-.auth-card .hint{margin:0 0 22px;color:var(--muted);font-size:13px}
+.auth-card .hint{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.6}
 .field{margin-bottom:14px}
 .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:7px;font-weight:500}
 .msg{margin-top:14px;font-size:13px;min-height:18px}
 .msg.err{color:var(--err)}.msg.ok{color:var(--ok)}
+.auth-tip{margin-top:16px;padding:11px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);
+  font-size:12px;color:var(--muted2);line-height:1.65}
 
 /* ---------- top bar ---------- */
 .topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px;
@@ -104,6 +107,12 @@ html[data-theme="dark"] .avatar{background:linear-gradient(145deg,#2b3b57,#23304
 .notice.warn::before{background:var(--warn)}
 .notice.err::before{background:var(--err)}
 .notice.ok{color:var(--text)}
+
+/* ---------- alert bar ---------- */
+.alertbar{display:flex;align-items:center;gap:10px;padding:10px 18px;background:var(--err-soft);
+  color:var(--err);font-size:12.5px;border-bottom:1px solid var(--line)}
+.alertbar span{flex:1;min-width:0;word-break:break-word}
+.alertbar button{background:transparent;color:inherit;padding:4px 8px;font-size:15px;line-height:1}
 
 /* ---------- shell ---------- */
 #appView{display:flex;flex-direction:column;min-height:100vh}
@@ -168,8 +177,33 @@ th{color:var(--muted2);font-weight:500;font-size:11.5px;text-transform:uppercase
 tr:last-child td{border-bottom:0}
 tbody tr{transition:background .12s}
 tbody tr:hover{background:var(--panel2)}
-td.name-cell{white-space:normal;word-break:break-word;max-width:230px}
-td button{padding:6px 12px;font-size:12px}
+td.name-cell{white-space:normal;word-break:break-word;max-width:220px}
+td.url-cell{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+td.actions-cell{text-align:right}
+td.actions-cell button{margin-left:6px}
+.cell-actions{display:inline-flex;gap:6px;flex-wrap:nowrap}
+.empty-state{padding:26px 6px;text-align:center;color:var(--muted2);font-size:13px}
+
+/* ---------- logs ---------- */
+.log-list{max-height:62vh;overflow:auto;background:var(--panel2);border-radius:11px;padding:12px;
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.7}
+.log-item{display:flex;gap:10px;padding:3px 0;border-bottom:1px solid var(--line)}
+.log-item:last-child{border-bottom:0}
+.log-time{color:var(--muted2);flex:0 0 auto}
+.log-src{flex:0 0 auto;color:var(--accent2)}
+.log-msg{flex:1;min-width:0;word-break:break-word;white-space:pre-wrap}
+
+/* ---------- modal ---------- */
+.modal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:rgba(12,20,38,.44);backdrop-filter:blur(2px)}
+.modal-card{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--line2);border-radius:18px;
+  box-shadow:var(--shadow);overflow:hidden;max-height:90vh;display:flex;flex-direction:column}
+.modal-head{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.modal-head h3{margin:0;font-size:15px;flex:1}
+.modal-body{padding:18px;overflow:auto}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 18px;border-top:1px solid var(--line)}
+.modal-body .field:last-child{margin-bottom:0}
+
 .about-hero{display:flex;gap:16px;align-items:center}
 .about-hero .logo{width:58px;height:58px;border-radius:17px;background:linear-gradient(145deg,var(--accent),#4c8dff);
   display:flex;align-items:center;justify-content:center;font-weight:800;font-size:25px;color:#fff;flex:0 0 auto;
@@ -230,6 +264,7 @@ a.link:hover{text-decoration:underline}
     </div>
     <button id="loginBtn" class="primary" style="width:100%">登录</button>
     <div id="loginMsg" class="msg"></div>
+    <div class="auth-tip">默认管理密码由容器环境变量 <b>V2RAYN_WEB_API_KEY</b> 决定，本镜像默认值为 <b>123456</b>。若未修改，请直接使用 123456 登录。</div>
   </div>
 </div>
 
@@ -273,6 +308,11 @@ a.link:hover{text-decoration:underline}
     </div>
   </header>
 
+  <div id="alertBar" class="alertbar hidden">
+    <span id="alertText"></span>
+    <button id="alertClose" aria-label="关闭">×</button>
+  </div>
+
   <div class="shell">
     <aside id="sidebar">
       <div class="nav-label">总览</div>
@@ -281,15 +321,23 @@ a.link:hover{text-decoration:underline}
         仪表盘
       </a>
       <div class="nav-label">管理</div>
+      <a data-view="subscriptions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h16M4 16h10"/><path d="M18 14v6M15 17h6"/></svg>
+        订阅
+      </a>
       <a data-view="profiles">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2.4"/></svg>
         节点配置
+      </a>
+      <div class="nav-label">系统</div>
+      <a data-view="logs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>
+        日志
       </a>
       <a data-view="https">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
         HTTPS 设置
       </a>
-      <div class="nav-label">系统</div>
       <a data-view="about">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>
         关于
@@ -303,7 +351,11 @@ a.link:hover{text-decoration:underline}
       <section id="view-dashboard">
         <div class="page-head">
           <div><h1>仪表盘</h1><p>内核运行状态与代理概览</p></div>
-          <div class="head-actions"><button id="refreshBtn" class="ghost">刷新</button></div>
+          <div class="head-actions">
+            <button id="dashUpdateSubs" class="ghost">更新全部订阅</button>
+            <button id="dashImport" class="ghost">导入节点</button>
+            <button id="refreshBtn" class="ghost">刷新</button>
+          </div>
         </div>
         <div class="stats" id="statGrid"></div>
         <div class="cols">
@@ -330,17 +382,57 @@ a.link:hover{text-decoration:underline}
         </div>
       </section>
 
-      <!-- 节点配置 -->
-      <section id="view-profiles" class="hidden">
-        <div class="page-head"><div><h1>节点配置</h1><p>选择用于代理的配置</p></div></div>
+      <!-- 订阅 -->
+      <section id="view-subscriptions" class="hidden">
+        <div class="page-head">
+          <div><h1>订阅</h1><p>添加订阅链接并拉取节点</p></div>
+          <div class="head-actions">
+            <button id="updateAllSubs" class="ghost">更新全部</button>
+            <button id="addSubBtn" class="primary">添加订阅</button>
+          </div>
+        </div>
         <div class="panel">
           <div class="table-wrap">
             <table>
-              <thead><tr><th>名称</th><th>协议</th><th>地址</th><th>端口</th><th>状态</th><th></th></tr></thead>
+              <thead><tr><th>名称</th><th>链接</th><th>自动更新</th><th>状态</th><th></th></tr></thead>
+              <tbody id="subBody"></tbody>
+            </table>
+          </div>
+          <div id="subEmpty" class="empty-state hidden">还没有订阅。点击右上角「添加订阅」开始。</div>
+        </div>
+      </section>
+
+      <!-- 节点配置 -->
+      <section id="view-profiles" class="hidden">
+        <div class="page-head">
+          <div><h1>节点配置</h1><p>选择、测速与管理代理节点</p></div>
+          <div class="head-actions">
+            <button id="importProfilesBtn" class="primary">导入节点</button>
+            <button id="refreshProfilesBtn" class="ghost">刷新</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>名称</th><th>协议</th><th>地址</th><th>端口</th><th>订阅</th><th>延迟</th><th>状态</th><th></th></tr></thead>
               <tbody id="profileBody"></tbody>
             </table>
           </div>
-          <div id="profileEmpty" class="muted hidden" style="padding:14px 4px;font-size:13px">还没有配置。可先添加订阅或导入节点。</div>
+          <div id="profileEmpty" class="empty-state hidden">还没有节点。请先在「订阅」中添加订阅并更新，或使用「导入节点」粘贴分享链接。</div>
+        </div>
+      </section>
+
+      <!-- 日志 -->
+      <section id="view-logs" class="hidden">
+        <div class="page-head">
+          <div><h1>日志</h1><p>最近的内核与 Web 运行日志</p></div>
+          <div class="head-actions">
+            <button id="refreshLogsBtn" class="ghost">刷新</button>
+            <button id="clearLogsBtn" class="danger">清空</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div id="logList" class="log-list"></div>
         </div>
       </section>
 
@@ -405,7 +497,22 @@ a.link:hover{text-decoration:underline}
   </div>
 </div>
 
+<!-- 通用弹窗 -->
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="modalTitle">标题</h3>
+      <button id="modalClose" class="icon-btn" aria-label="关闭">×</button>
+    </div>
+    <div id="modalBody" class="modal-body"></div>
+    <div class="modal-foot">
+      <button id="modalCancel" class="ghost">取消</button>
+      <button id="modalOk" class="primary">确定</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast hidden"></div>
-<script src="/console.js" defer></script>
+<script src="console.js?v=11" defer></script>
 </body>
 </html>

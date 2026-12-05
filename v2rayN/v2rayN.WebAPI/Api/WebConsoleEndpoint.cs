@@ -16,9 +16,9 @@ internal static class WebConsoleEndpoint
 
     public static void MapWebConsole(this WebApplication app)
     {
-        app.MapGet("/", () => Results.Content(Html.Value, "text/html; charset=utf-8"));
-        app.MapGet("/index.html", () => Results.Content(Html.Value, "text/html; charset=utf-8"));
-        app.MapGet("/console.js", () => Results.Content(Js.Value, "text/javascript; charset=utf-8"));
+        app.MapGet("/", (HttpContext context) => Asset(context, Html.Value, "text/html; charset=utf-8"));
+        app.MapGet("/index.html", (HttpContext context) => Asset(context, Html.Value, "text/html; charset=utf-8"));
+        app.MapGet("/console.js", (HttpContext context) => Asset(context, Js.Value, "text/javascript; charset=utf-8"));
         app.MapGet("/favicon.ico", () => Results.NoContent());
 
         // Build/attribution info for the "About" panel (session-protected like other /api routes).
@@ -29,6 +29,14 @@ internal static class WebConsoleEndpoint
             repository = "2dust/v2rayN",
             license = "GPL-3.0",
         }));
+    }
+
+    private static IResult Asset(HttpContext context, string content, string contentType)
+    {
+        // Never let browsers or reverse proxies serve a stale console after an image update.
+        context.Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+        context.Response.Headers.Pragma = "no-cache";
+        return Results.Content(content, contentType);
     }
 
     private static string ReadResource(string name)
