@@ -1,0 +1,53 @@
+name: Extract Console From Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Image tag to extract (e.g. 8.0.3-20261205.1)'
+        required: true
+        default: '8.0.3-20261205.1'
+
+jobs:
+  extract:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: List Docker Hub tags
+        run: |
+          curl -fsS "https://hub.docker.com/v2/repositories/${{ secrets.DOCKERHUB_USERNAME }}/v2raynd/tags?page_size=100" \
+            | jq -r '.results[].name' | sort || true
+
+      - name: Pull image and capture console
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -e
+          IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/v2raynd:${TAG}"
+          echo "Pulling $IMAGE"
+          docker pull "$IMAGE" || { echo "PULL_FAILED"; exit 1; }
+          cid=$(docker run -d --rm --name console-extract -e V2RAYN_WEB_API_KEY=123456 -p 19777:9777 "$IMAGE")
+          echo "container=$cid"
+          mkdir -p out
+          for i in $(seq 1 45); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:19777/ || true)
+            echo "attempt $i: / -> $code"
+            [ "$code" = "200" ] && break
+            sleep 2
+          done
+          curl -sS -D out/root.headers http://127.0.0.1:19777/ -o out/console.html || true
+          curl -sS -D out/js.headers http://127.0.0.1:19777/console.js -o out/console.js || true
+          echo "== root headers =="; cat out/root.headers || true
+          echo "== html bytes =="; wc -c out/console.html || true
+          echo "== html head =="; head -c 800 out/console.html || true
+          echo
+          echo "== referenced assets =="
+          grep -oE '(src|href)="[^"]+"' out/console.html 2>/dev/null | sed -E 's/.*="//; s/"$//' | sort -u || true
+          echo "== container logs =="
+          docker logs "$cid" 2>&1 | tail -40 || true
+          docker stop "$cid" || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: console-${{ inputs.tag }}
+          path: out/
+          if-no-files-found: warn
