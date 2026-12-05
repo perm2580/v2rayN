@@ -30,7 +30,7 @@ internal static class WebHttpsEndpoint
         {
             try
             {
-                using var cert = new X509Certificate2(certFile);
+                using var cert = X509CertificateLoader.LoadCertificateFromFile(certFile);
                 subject = cert.Subject;
                 expiry = cert.NotAfter;
             }
@@ -77,7 +77,7 @@ internal static class WebHttpsEndpoint
                 await File.WriteAllTextAsync(keyFile, request.PrivateKeyPem);
 
                 // Validate cert can be parsed
-                using var cert = new X509Certificate2(certFile);
+                using var cert = X509CertificateLoader.LoadCertificateFromFile(certFile);
             }
             catch (IOException ex)
             {
