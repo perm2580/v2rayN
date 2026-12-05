@@ -13,7 +13,7 @@ on:
 
 env:
   DOCKER_REGISTRY: docker.io
-  DOCKER_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/v2rayn-webapi
+  DOCKER_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/v2rayND
   PLATFORM: linux/amd64
 
 jobs:
