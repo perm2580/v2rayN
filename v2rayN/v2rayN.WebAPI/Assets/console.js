@@ -439,7 +439,7 @@ function renderDashboardStats(s) {
   const grid = $('statGrid');
   if (!grid || !s) return;
   const running = !!s.coreRunning;
-  const traffic = s.traffic || {};
+  const traffic = s.traffic || null;
   const listeners = s.listeners || [];
   const mainListener = listeners.find((l) => l.name === 'local') || listeners[0];
   const current = profilesCache.find((p) => p.indexId === s.currentProfileId) ||
@@ -461,8 +461,8 @@ function renderDashboardStats(s) {
     }),
     statCard({
       icon: 'traffic', k: '上传 / 下载',
-      v: '↑ ' + fmtBytes(traffic.proxyUp) + '  ↓ ' + fmtBytes(traffic.proxyDown),
-      sub: '本次运行累计'
+      v: traffic ? ('↑ ' + fmtBytes(traffic.proxyUp) + '  ↓ ' + fmtBytes(traffic.proxyDown)) : '—',
+      sub: traffic ? '本次运行累计' : (running ? '统计未开启或暂无流量' : '内核未运行')
     }),
     statCard({
       icon: 'port', k: '监听端口',

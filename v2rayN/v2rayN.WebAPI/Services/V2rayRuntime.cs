@@ -41,6 +41,10 @@ public sealed partial class V2rayRuntime(
     private CoreProcessIdentity[] _trackedCoreProcesses = [];
     private string? _xrayPath;
     private ServerSpeedItem? _latestTraffic;
+    private long _sessionProxyUp;
+    private long _sessionProxyDown;
+    private long _sessionDirectUp;
+    private long _sessionDirectDown;
     private bool _initialized;
     private bool _restoring;
     private int _restoreAndRestartRequested;
@@ -730,10 +734,10 @@ public sealed partial class V2rayRuntime(
             DateTimeOffset.UtcNow,
             Config.GuiItem.EnableStatistics,
             _latestTraffic is null ? null : new TrafficView(
-                _latestTraffic.ProxyUp,
-                _latestTraffic.ProxyDown,
-                _latestTraffic.DirectUp,
-                _latestTraffic.DirectDown),
+                Interlocked.Read(ref _sessionProxyUp),
+                Interlocked.Read(ref _sessionProxyDown),
+                Interlocked.Read(ref _sessionDirectUp),
+                Interlocked.Read(ref _sessionDirectDown)),
             snapshot.State.ToString().ToLowerInvariant(),
             configuredProxyPort,
             snapshot.State == CoreRuntimeState.Stopped ? null : snapshot.ProxyPort,
@@ -975,6 +979,7 @@ public sealed partial class V2rayRuntime(
                     new { profileId = profile.IndexId, detail = failure, processIds });
             }
 
+            ResetTrafficSession();
             SetCoreRuntime(CurrentCoreRuntime with
             {
                 State = CoreRuntimeState.Running,
@@ -1050,6 +1055,7 @@ public sealed partial class V2rayRuntime(
             await StopCoreMonitorAsync();
             await StopCoreAndConfirmAsync(cancellationToken);
             SetCoreRuntime(CoreRuntimeSnapshot.Stopped);
+            ResetTrafficSession();
             AddLog("core", ApiMessageKeys.CoreStopped);
             _events.Publish("status", await GetStatusAsync());
             return OperationView.Ok(ApiMessageKeys.CoreStopped);
@@ -1201,9 +1207,22 @@ public sealed partial class V2rayRuntime(
 
     private Task OnStatisticsUpdateAsync(ServerSpeedItem update)
     {
+        Interlocked.Add(ref _sessionProxyUp, Math.Max(0, update.ProxyUp));
+        Interlocked.Add(ref _sessionProxyDown, Math.Max(0, update.ProxyDown));
+        Interlocked.Add(ref _sessionDirectUp, Math.Max(0, update.DirectUp));
+        Interlocked.Add(ref _sessionDirectDown, Math.Max(0, update.DirectDown));
         _latestTraffic = update;
         _events.Publish("traffic", update);
         return Task.CompletedTask;
+    }
+
+    private void ResetTrafficSession()
+    {
+        Interlocked.Exchange(ref _sessionProxyUp, 0);
+        Interlocked.Exchange(ref _sessionProxyDown, 0);
+        Interlocked.Exchange(ref _sessionDirectUp, 0);
+        Interlocked.Exchange(ref _sessionDirectDown, 0);
+        _latestTraffic = null;
     }
 
     // The subscription update owns the mutation gate while calling this helper.
