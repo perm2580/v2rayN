@@ -20,20 +20,6 @@ public partial class CoreConfigV2rayService
                 if (inboundConf.SecondLocalPortEnabled)
                 {
                     var inbound2 = BuildInbound(inboundConf, EInboundProtocol.socks2, true);
-                    // auth
-                    if (inboundConf.SecondLocalPortUserName.IsNotEmpty() && inboundConf.SecondLocalPortPassword.IsNotEmpty())
-                    {
-                        inbound2.settings.auth = "password";
-                        inbound2.settings.accounts =
-                        [
-                            new()
-                            {
-                                user = inboundConf.SecondLocalPortUserName,
-                                pass = inboundConf.SecondLocalPortPassword,
-                            },
-
-                        ];
-                    }
                     _coreConfig.inbounds.Add(inbound2);
                 }
 
@@ -181,6 +167,21 @@ public partial class CoreConfigV2rayService
         inbound.sniffing.enabled = inItem.SniffingEnabled;
         inbound.sniffing.destOverride = inItem.DestOverride;
         inbound.sniffing.routeOnly = inItem.RouteOnly;
+
+        if (protocol == EInboundProtocol.socks2
+            && inItem.SecondLocalPortUserName.IsNotEmpty()
+            && inItem.SecondLocalPortPassword.IsNotEmpty())
+        {
+            inbound.settings.auth = "password";
+            inbound.settings.accounts =
+            [
+                new()
+                {
+                    user = inItem.SecondLocalPortUserName,
+                    pass = inItem.SecondLocalPortPassword,
+                },
+            ];
+        }
 
         if (_config.SimpleDNSItem.FakeIP == true)
         {

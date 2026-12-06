@@ -113,8 +113,8 @@ public sealed record InboundSettingsView(
     bool NewPort4LAN,
     string? User,
     string? Pass,
-    string? SecondLocalPortUserName,
-    string? SecondLocalPortPassword);
+    string? SecondLocalPortUser = null,
+    string? SecondLocalPortPass = null);
 
 public sealed record CoreSettingsView(
     bool LogEnabled,
@@ -205,8 +205,8 @@ public sealed record InboundSettingsInput(
     bool NewPort4LAN,
     string? User,
     string? Pass,
-    string? SecondLocalPortUserName,
-    string? SecondLocalPortPassword);
+    string? SecondLocalPortUser = null,
+    string? SecondLocalPortPass = null);
 
 public sealed record CoreSettingsInput(
     bool LogEnabled,
@@ -345,13 +345,6 @@ public sealed record RouteRulesImportInput(string Content, bool Append = false);
 public sealed record RouteRulesUrlImportInput(bool Append = false);
 
 public sealed record ProfileExportItem(string IndexId, string Remarks, string Format, string Content);
-
-public sealed record ProfileCertificateRequest(
-    string Address,
-    int Port,
-    string? Sni = null,
-    string? VerifyPeerCertByName = null,
-    bool Chain = false);
 
 public sealed record TrafficView(long ProxyUp, long ProxyDown, long DirectUp, long DirectDown);
 

@@ -1,6 +1,5 @@
 using ServiceLib.Handler.Builder;
 using ServiceLib.Handler.Fmt;
-using ServiceLib.Manager;
 using ServiceLib.Services;
 using v2rayN.WebAPI.Contracts;
 
@@ -8,6 +7,31 @@ namespace v2rayN.WebAPI.Services;
 
 public sealed partial class V2rayRuntime
 {
+    private async Task AssignMissingProfileSortsAsync()
+    {
+        var profiles = await ConfigDbQuery.ProfileItems(string.Empty) ?? [];
+        if (profiles.Count == 0)
+        {
+            return;
+        }
+
+        var next = ProfileExManager.Instance.GetMaxSort();
+        var changed = false;
+        foreach (var profile in profiles)
+        {
+            if (ProfileExManager.Instance.GetSort(profile.IndexId) > 0)
+            {
+                continue;
+            }
+            ProfileExManager.Instance.SetSort(profile.IndexId, ++next);
+            changed = true;
+        }
+        if (changed)
+        {
+            await ProfileExManager.Instance.SaveTo();
+        }
+    }
+
     public async Task<IReadOnlyList<ProfileGroupView>> GetProfileGroupsAsync()
     {
         var subscriptions = await ConfigDbQuery.SubItems() ?? [];
@@ -16,18 +40,15 @@ public sealed partial class V2rayRuntime
         var groups = new List<ProfileGroupView>
         {
             new(string.Empty, "all", null, ApiMessageKeys.ProfilesAllGroup, profiles.Count, string.IsNullOrEmpty(Config.SubIndexId)),
-            new(LocalSubscriptionId, "local", "本地订阅", null, counts.GetValueOrDefault(LocalSubscriptionId), Config.SubIndexId == LocalSubscriptionId),
         };
 
-        groups.AddRange(subscriptions
-            .Where(item => item.Id != LocalSubscriptionId)
-            .Select(item => new ProfileGroupView(
-                item.Id,
-                "subscription",
-                item.Remarks,
-                null,
-                counts.GetValueOrDefault(item.Id),
-                item.Id == Config.SubIndexId)));
+        groups.AddRange(subscriptions.Select(item => new ProfileGroupView(
+            item.Id,
+            "subscription",
+            item.Remarks,
+            null,
+            counts.GetValueOrDefault(item.Id),
+            item.Id == Config.SubIndexId)));
 
         return groups;
     }
@@ -56,13 +77,7 @@ public sealed partial class V2rayRuntime
             return OperationView.Fail("profile_content_required", ApiMessageKeys.CommonInvalidInput, new { imported = 0 });
         }
 
-        var groupId = request.SubscriptionId;
-        if (string.IsNullOrEmpty(groupId))
-        {
-            groupId = request.IsSubscription
-                ? Config.SubIndexId ?? string.Empty
-                : LocalSubscriptionId;
-        }
+        var groupId = request.SubscriptionId ?? Config.SubIndexId ?? string.Empty;
         if (!string.IsNullOrEmpty(groupId) && await ConfigDbQuery.GetSubItem(groupId) is null)
         {
             return OperationView.Fail("subscription_not_found", ApiMessageKeys.SubscriptionNotFound, new { imported = 0 });
@@ -84,76 +99,8 @@ public sealed partial class V2rayRuntime
 
         _events.Publish("profiles-changed", new { subscriptionId = groupId });
         AddLog("profile", $"Imported {count} profile(s).");
+        await AssignMissingProfileSortsAsync();
         return OperationView.Ok(ApiMessageKeys.ProfileImported, new { imported = count });
-    }
-
-    public async Task<OperationView> FetchProfileCertificateAsync(ProfileCertificateRequest request)
-    {
-        var address = request.Address?.Trim() ?? string.Empty;
-        if (address.IsNullOrEmpty() || request.Port is < 1 or > 65535)
-        {
-            return OperationView.Fail("profile_certificate_target_invalid", ApiMessageKeys.CommonInvalidInput);
-        }
-
-        var host = address.Contains(':') && !address.StartsWith('[') ? $"[{address}]" : address;
-        var target = $"{host}:{request.Port}";
-        var serverName = string.IsNullOrWhiteSpace(request.Sni) ? address.Trim('[', ']') : request.Sni.Trim();
-        var verifyNames = Utils.String2List(request.VerifyPeerCertByName) ?? [];
-
-        string pem;
-        string? error;
-        if (request.Chain)
-        {
-            var (certs, chainError) = await CertPemManager.Instance.GetCertChainPemAsync(target, serverName, verifyNames);
-            pem = CertPemManager.ConcatenatePemChain(certs);
-            error = chainError;
-        }
-        else
-        {
-            var (cert, certError) = await CertPemManager.Instance.GetCertPemAsync(target, serverName, verifyNames);
-            pem = cert ?? string.Empty;
-            error = certError;
-        }
-
-        if (!string.IsNullOrWhiteSpace(error))
-        {
-            AddLog("profile", $"Fetching certificate from {target} failed: {error}");
-            return OperationView.Fail("profile_certificate_fetch_failed", ApiMessageKeys.CommonInvalidInput,
-                new { detail = error });
-        }
-        if (pem.IsNullOrEmpty())
-        {
-            return OperationView.Fail("profile_certificate_empty", ApiMessageKeys.CommonInvalidInput,
-                new { detail = "The server did not return a certificate." });
-        }
-
-        return OperationView.Ok(ApiMessageKeys.CommonCompleted, new
-        {
-            certificatePem = pem,
-            certSha256 = ComputeCertificateSha(pem) ?? string.Empty,
-            chain = request.Chain,
-        });
-    }
-
-    private static string? ComputeCertificateSha(string certPem)
-    {
-        var certs = CertPemManager.ParsePemChain(certPem);
-        if (certs.Count == 0)
-        {
-            return null;
-        }
-
-        var values = new List<string>(certs.Count);
-        foreach (var cert in certs)
-        {
-            var sha = CertPemManager.GetCertSha256Thumbprint(cert);
-            if (sha.IsNullOrEmpty())
-            {
-                return null;
-            }
-            values.Add(sha);
-        }
-        return string.Join(',', values);
     }
 
     public async Task<OperationView> SaveProfileAsync(ProfileItem profile, string? profileId = null)
@@ -161,10 +108,6 @@ public sealed partial class V2rayRuntime
         if (profile is null)
         {
             return OperationView.Fail("profile_data_required", ApiMessageKeys.CommonInvalidInput);
-        }
-        if (!profile.Cert.IsNullOrEmpty() && ComputeCertificateSha(profile.Cert) is { } certSha)
-        {
-            profile.CertSha = certSha;
         }
 
         var isNew = string.IsNullOrWhiteSpace(profileId);
@@ -186,7 +129,7 @@ public sealed partial class V2rayRuntime
         else
         {
             profile.IndexId = string.Empty;
-            profile.Subid = LocalSubscriptionId;
+            profile.Subid = Config.SubIndexId ?? string.Empty;
             profile.IsSub = false;
             if (!string.IsNullOrEmpty(profile.Subid)
                 && await ConfigDbQuery.GetSubItem(profile.Subid) is null)
@@ -276,6 +219,10 @@ public sealed partial class V2rayRuntime
         }
 
         _events.Publish("profiles-changed", new { subscriptionId = Config.SubIndexId });
+        if (isNew)
+        {
+            await AssignMissingProfileSortsAsync();
+        }
         return OperationView.Ok(ApiMessageKeys.ProfileSaved, new { profileId = profile.IndexId, coreRestarted = false });
     }
 

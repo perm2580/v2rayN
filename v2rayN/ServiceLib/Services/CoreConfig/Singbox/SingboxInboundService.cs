@@ -27,11 +27,6 @@ public partial class CoreConfigSingboxService
                 if (inboundConf.SecondLocalPortEnabled)
                 {
                     var inbound2 = BuildInbound(inbound, EInboundProtocol.socks2, true);
-                    //auth
-                    if (inboundConf.SecondLocalPortUserName.IsNotEmpty() && inboundConf.SecondLocalPortPassword.IsNotEmpty())
-                    {
-                        inbound2.users = new() { new() { username = inboundConf.SecondLocalPortUserName, password = inboundConf.SecondLocalPortPassword } };
-                    }
                     _coreConfig.inbounds.Add(inbound2);
                 }
 
@@ -101,6 +96,22 @@ public partial class CoreConfigSingboxService
         inbound.tag = protocol.ToString();
         inbound.listen_port = inItem.listen_port + (int)protocol;
         inbound.type = nameof(EInboundProtocol.mixed);
+        if (protocol == EInboundProtocol.socks2)
+        {
+            var inboundConf = _config.Inbound.First();
+            if (inboundConf.SecondLocalPortUserName.IsNotEmpty()
+                && inboundConf.SecondLocalPortPassword.IsNotEmpty())
+            {
+                inbound.users = new()
+                {
+                    new()
+                    {
+                        username = inboundConf.SecondLocalPortUserName,
+                        password = inboundConf.SecondLocalPortPassword,
+                    },
+                };
+            }
+        }
         return inbound;
     }
 }

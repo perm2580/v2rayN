@@ -101,8 +101,6 @@ public static class WebApiEndpoints
         });
         app.MapPost("/api/profiles/import", async (ProfileImportRequest request, V2rayRuntime runtime) =>
             ApiReplies.Operation(await runtime.ImportProfilesAsync(request)));
-        app.MapPost("/api/profiles/certificate", async (ProfileCertificateRequest request, V2rayRuntime runtime) =>
-            ApiReplies.Operation(await runtime.FetchProfileCertificateAsync(request)));
         app.MapPost("/api/profiles", async (ProfileItem profile, V2rayRuntime runtime) =>
             ApiReplies.Operation(await runtime.SaveProfileAsync(profile)));
         app.MapPut("/api/profiles/{id}", async (string id, ProfileItem profile, V2rayRuntime runtime) =>
@@ -142,6 +140,8 @@ public static class WebApiEndpoints
         app.MapGet("/api/settings", async (V2rayRuntime runtime) => ApiReplies.Ok(await runtime.GetSettingsAsync(), "settings.loaded"));
         app.MapPut("/api/settings/apply", async (SettingsApplyInput input, V2rayRuntime runtime) =>
             ApiReplies.Operation(await runtime.ApplySettingsAsync(input)));
+        app.MapPost("/api/settings/reset", async (V2rayRuntime runtime) =>
+            ApiReplies.Operation(await runtime.ResetSettingsAsync()));
         app.MapPut("/api/settings/inbound", async (InboundSettingsInput input, V2rayRuntime runtime) =>
             ApiReplies.Operation(await runtime.UpdateInboundSettingsAsync(input)));
         app.MapPut("/api/settings/core", async (CoreSettingsInput input, V2rayRuntime runtime) =>
@@ -176,8 +176,6 @@ public static class WebApiEndpoints
             ApiReplies.Operation(await runtime.DeleteRoutingProfileAsync(id), failureStatus: StatusCodes.Status404NotFound));
         app.MapPost("/api/settings/routing-profiles/{id}/activate", async (string id, V2rayRuntime runtime) =>
             ApiReplies.Operation(await runtime.ActivateRoutingProfileAsync(id), failureStatus: StatusCodes.Status404NotFound));
-        app.MapPost("/api/settings/routing/refresh", async (V2rayRuntime runtime) =>
-            ApiReplies.Operation(await runtime.RefreshBuiltinRoutingAsync(), failureStatus: StatusCodes.Status404NotFound));
         app.MapGet("/api/settings/routing-profiles/{id}/rules", async (string id, V2rayRuntime runtime) =>
             ApiReplies.Ok(await runtime.GetRoutingRulesAsync(id), "routing.rulesLoaded"));
         app.MapPut("/api/settings/routing-profiles/{id}/rules", async (string id, List<RulesItem> rules, V2rayRuntime runtime) =>
