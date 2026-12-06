@@ -41,6 +41,12 @@ jobs:
           if [ -z "$SOURCE_VER" ]; then
             SOURCE_VER="${{ env.SOURCE_VERSION }}"
           fi
+          # 版本序号更正规则（下次修改时落实，本次不改逻辑）：
+          # - 以 Asia/Shanghai 本地自然日为准，每天 00:00 从 1 重新开始，不累计前一天。
+          # - 当前查询写成了 created>=，少了一个 '='，GitHub 会忽略过滤，
+          #   total_count 变成历史累计；正确写法是 created=>= 或 created=%3E%3D。
+          # - DATE 与当天 0 点都应使用 TZ=Asia/Shanghai，0 点换算成 UTC 作为查询起点，
+          #   序号 = 当天运行数（包含本次运行）。
           DATE=$(date +%Y%m%d)
           DATE_ISO=$(date -u +%Y-%m-%dT00:00:00Z)
           # 用 workflow 文件名查询（显示名含空格和 & 会破坏 URL）
