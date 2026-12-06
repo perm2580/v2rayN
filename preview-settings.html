@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设置页预览 · 侧边栏 / PC / 竖屏</title>
+<style>
+:root{
+  --bg:#f4f6fb;--panel:#ffffff;--panel2:#f7f9fc;--panel3:#eef2f9;
+  --line:#e6ebf2;--line2:#d7dfea;
+  --text:#1b2333;--muted:#64708a;--muted2:#8a94a8;
+  --accent:#2f6bff;--accent2:#1d4ed8;--accent-soft:#eaf1ff;
+  --ok:#16a34a;--ok-soft:#e8f7ee;--warn:#d97706;--warn-soft:#fdf3e3;--err:#dc2626;--err-soft:#fdecec;
+  --shadow:0 10px 30px rgba(24,39,75,.07);--shadow-sm:0 1px 2px rgba(24,39,75,.05);
+}
+html[data-theme="dark"]{
+  --bg:#0e1117;--panel:#161b23;--panel2:#1b212b;--panel3:#232b37;
+  --line:#252d3a;--line2:#334052;
+  --text:#e8eef8;--muted:#9aa6ba;--muted2:#6f7a8d;
+  --accent:#4f8cff;--accent2:#8fb4ff;--accent-soft:#1b2740;
+  --ok:#37d399;--ok-soft:#163426;--warn:#f3b33d;--warn-soft:#3a3020;--err:#ff6161;--err-soft:#3a2226;
+  --shadow:0 14px 36px rgba(0,0,0,.4);--shadow-sm:0 1px 2px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:#dfe5ef;color:var(--text);
+  font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;padding:24px 16px 60px;
+  display:flex;flex-direction:column;align-items:center;gap:14px;
+}
+html[data-theme="dark"] body{background:#0a0d12}
+.hidden{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:9px;background:var(--panel2);padding:7px 11px;line-height:1.2;transition:.15s}
+button:hover{background:var(--panel3)}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);color:#fff;font-weight:600;box-shadow:0 4px 12px rgba(47,107,255,.24)}
+button.danger{background:var(--err-soft);color:var(--err)}
+button.ghost{background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+button.sm{font-size:12px;padding:6px 10px;border-radius:8px}
+button.tiny{font-size:11.5px;padding:5px 9px;border-radius:7px}
+
+/* 预览页头 */
+.preview-head{width:100%;max-width:1180px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.preview-head h1{font-size:15px;margin:0;font-weight:650}
+.preview-head p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+.preview-actions{display:flex;align-items:center;gap:8px}
+.view-tabs{display:flex;background:var(--panel);border:1px solid var(--line2);border-radius:9px;padding:2px}
+.view-tabs button{background:transparent;font-size:12px;padding:6px 12px;color:var(--muted);border-radius:7px}
+.view-tabs button.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.theme-toggle{border:1px solid var(--line2);background:var(--panel);border-radius:9px;padding:7px 12px;font-size:12px;cursor:pointer}
+
+/* ===== PC 外壳 ===== */
+.app-shell{
+  width:1180px;max-width:100%;min-height:820px;display:grid;grid-template-columns:216px minmax(0,1fr);
+  background:var(--bg);border:1px solid var(--line2);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);
+}
+.sidebar{background:var(--panel);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:4px}
+.nav-label{padding:12px 12px 6px;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--muted2)}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;color:var(--muted);font-size:13.5px;cursor:pointer;white-space:nowrap}
+.nav-item svg{width:17px;height:17px;flex:none;opacity:.85}
+.nav-item:hover{background:var(--panel2);color:var(--text)}
+.nav-item.active{background:var(--accent-soft);color:var(--accent);font-weight:650}
+.nav-item.active svg{opacity:1}
+.side-foot{margin-top:auto;padding:12px;font-size:11px;color:var(--muted2);border-top:1px solid var(--line);line-height:1.6}
+.main-col{min-width:0;display:flex;flex-direction:column}
+.topbar{height:60px;flex:none;display:flex;align-items:center;gap:12px;padding:0 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.icon-btn{width:37px;height:37px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:transparent;border-radius:9px;color:var(--muted)}
+.icon-btn:hover{background:var(--panel2);color:var(--text)}
+.icon-btn svg{width:19px;height:19px}
+.brand{display:flex;align-items:center;gap:9px}
+.brand .logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(145deg,var(--accent),#4c8dff);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:15px}
+.brand-text{display:flex;flex-direction:column;line-height:1.15}
+.brand-text strong{font-size:14.5px}
+.brand-text small{font-size:10.5px;color:var(--muted2)}
+.core-pill{display:flex;align-items:center;gap:7px;margin-left:4px;padding:5px 11px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted2)}
+.dot.on{background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+.top-actions{margin-left:auto;display:flex;align-items:center;gap:7px}
+.avatar{width:35px;height:35px;padding:0;border-radius:50%;background:linear-gradient(145deg,#dfe8ff,#c7d7ff);color:#2f5bd0;font-weight:700;font-size:13px}
+html[data-theme="dark"] .avatar{background:linear-gradient(145deg,#2b3b57,#233048);color:#cfe0ff}
+.main{padding:22px 22px 30px;min-width:0}
+.page-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+.page-head h1{margin:0;font-size:21px}
+.page-head p{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
+.head-actions{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dirty-badge{display:none;align-items:center;gap:5px;font-size:11px;color:var(--warn);background:var(--warn-soft);border:1px solid var(--warn);border-radius:99px;padding:3px 9px}
+.dirty-badge.on{display:inline-flex}
+.dirty-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--warn)}
+.foot-note{margin:16px 2px 0;font-size:11px;color:var(--muted2);line-height:1.7}
+
+/* ===== 设置卡片 ===== */
+.settings{columns:2;column-gap:14px}
+.card{break-inside:avoid;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px 16px;margin:0 0 14px;box-shadow:var(--shadow-sm)}
+.card-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.card-head h2{margin:0;font-size:14px;font-weight:650}
+.card-badge{margin-left:auto;font-size:10px;color:var(--muted2);background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.setting{display:flex;flex-direction:column;gap:5px;min-width:0;margin-bottom:9px}
+.s-label{font-size:11.5px;color:var(--muted);font-weight:500}
+.ctl{width:100%;height:34px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:0 10px;font-size:12.5px;outline:none;transition:.15s}
+.ctl:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+select.ctl{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted2) 50%),linear-gradient(135deg,var(--muted2) 50%,transparent 50%);background-position:calc(100% - 13px) 14px,calc(100% - 8px) 14px;background-size:5px 5px;background-repeat:no-repeat;padding-right:26px}
+.switches{margin:2px 0 4px}
+.switch-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.switch-row:last-child{border-bottom:0}
+.sw-text{flex:1;min-width:0}
+.sw-label{font-size:12.5px}
+.sw-hint{font-size:10.5px;color:var(--muted2);margin-top:1px}
+.switch{position:relative;display:inline-block;width:38px;height:22px;flex:none}
+.switch input{opacity:0;width:0;height:0;position:absolute}
+.switch i{position:absolute;inset:0;background:var(--line2);border-radius:20px;transition:.2s;cursor:pointer}
+.switch i::before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.switch input:checked + i{background:var(--accent)}
+.switch input:checked + i::before{transform:translateX(16px)}
+.sub-label{font-size:11.5px;color:var(--muted);margin:10px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--panel2);border:1px solid var(--line2);color:var(--muted);font-size:11px;padding:4px 9px;border-radius:6px}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.card-note{margin:10px 0 0;font-size:10.5px;color:var(--muted2);line-height:1.65}
+.manage-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.manage-row:last-of-type{border-bottom:0}
+.manage-row .m-name{font-size:12.5px}
+.manage-row .m-desc{font-size:10.5px;color:var(--muted2)}
+.manage-row button{margin-left:auto}
+.ct-row{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.ct-row:last-child{border-bottom:0}
+.ct-type{flex:1;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+.ct-row select{width:118px;height:30px}
+.btn-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+
+/* ===== 竖屏 ===== */
+.phone{width:390px;max-width:100%;height:800px;background:var(--bg);border:10px solid #1d222c;border-radius:40px;overflow:hidden;box-shadow:0 30px 70px rgba(15,23,42,.28);position:relative;display:flex;flex-direction:column}
+.phone-top{flex:none;height:54px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.phone-title{font-size:15px;font-weight:650;flex:1}
+.phone-top .primary{padding:6px 12px;font-size:12px}
+.phone-body{flex:1;overflow-y:auto;padding:12px 14px 24px;scrollbar-width:thin}
+.view-portrait .page-head{margin-bottom:12px}
+.view-portrait .page-head h1{font-size:19px}
+.view-portrait .settings{columns:1}
+.drawer{display:none;position:absolute;inset:0;z-index:60}
+.drawer.open{display:block}
+.drawer-backdrop{position:absolute;inset:0;background:rgba(10,16,28,.4)}
+.drawer-panel{position:absolute;left:0;top:0;bottom:0;width:252px;background:var(--panel);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:4px;box-shadow:12px 0 40px rgba(10,16,28,.18)}
+.drawer-head{display:flex;align-items:center;gap:9px;padding:4px 8px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.drawer-head .logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(145deg,var(--accent),#4c8dff);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px}
+.drawer-head strong{font-size:13.5px}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,12px);z-index:120;background:#1f2937;color:#fff;font-size:12.5px;padding:9px 15px;border-radius:9px;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100% - 40px)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:1000px){
+  .app-shell{grid-template-columns:1fr}
+  .sidebar{display:none}
+  .settings{columns:1}
+}
+@media (max-width:430px){
+  body{padding:14px 8px 40px}
+  .phone{height:auto;min-height:720px;border-width:8px;border-radius:30px}
+  .phone-body{overflow:visible}
+}
+</style>
+</head>
+<body>
+
+<div class="preview-head">
+  <div>
+    <h1>设置页预览 · 已加入侧边栏</h1>
+    <p>节点页 IP 按「出口 IP + 国家」显示，如 (US) 1.2.3.4，城市忽略</p>
+  </div>
+  <div class="preview-actions">
+    <div class="view-tabs">
+      <button data-view="pc" class="active">PC</button>
+      <button data-view="portrait">竖屏</button>
+    </div>
+    <button class="theme-toggle" id="themeToggle">深色</button>
+  </div>
+</div>
+
+<!-- PC -->
+<section id="view-pc" class="view">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="nav-label">总览</div>
+      <div class="nav-item" data-nav="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        仪表盘
+      </div>
+      <div class="nav-label">管理</div>
+      <div class="nav-item" data-nav="subscriptions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h16M4 16h10"/><path d="M18 14v6M15 17h6"/></svg>
+        订阅
+      </div>
+      <div class="nav-item" data-nav="profiles">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2.4"/></svg>
+        节点配置
+      </div>
+      <div class="nav-label">系统</div>
+      <div class="nav-item" data-nav="logs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>
+        日志
+      </div>
+      <div class="nav-item active" data-nav="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+        设置
+      </div>
+      <div class="nav-item" data-nav="https">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        HTTPS 设置
+      </div>
+      <div class="nav-item" data-nav="about">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>
+        关于
+      </div>
+      <div class="side-foot">v2rayND · WebAPI<br><span>8.0.3-20261205.11</span></div>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <button class="icon-btn" data-noop aria-label="菜单">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="brand">
+          <span class="logo">V</span>
+          <div class="brand-text"><strong>v2rayND</strong><small>管理控制台</small></div>
+        </div>
+        <div class="core-pill"><span class="dot on"></span>运行中 · Xray</div>
+        <div class="top-actions">
+          <button class="icon-btn" data-theme-toggle aria-label="切换主题">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/></svg>
+          </button>
+          <button class="icon-btn" data-noop aria-label="通知">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          </button>
+          <button class="avatar" data-noop>管</button>
+        </div>
+      </header>
+
+      <main class="main">
+        <div class="page-head">
+          <div><h1>设置</h1><p>核心、入站、测速、路由与应用参数</p></div>
+          <div class="head-actions">
+            <span class="dirty-badge" data-dirty>未保存</span>
+            <button class="ghost" data-discard>放弃修改</button>
+            <button class="primary" data-save>保存并应用</button>
+          </div>
+        </div>
+        <div class="settings" data-settings></div>
+        <p class="foot-note">说明：系统代理、TUN、热键属于 PC 客户端本机功能，Web 端不提供；路由/DNS 的复杂规则编辑建议在 PC 客户端完成。</p>
+      </main>
+    </div>
+  </div>
+</section>
+
+<!-- 竖屏 -->
+<section id="view-portrait" class="view hidden">
+  <div class="phone">
+    <header class="phone-top">
+      <button class="icon-btn" id="drawerBtn" aria-label="菜单">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <span class="phone-title">设置</span>
+      <button class="primary" data-save>保存</button>
+    </header>
+    <div class="phone-body">
+      <div class="page-head">
+        <div><h1>设置</h1><p>核心与测速参数</p></div>
+        <span class="dirty-badge" data-dirty>未保存</span>
+      </div>
+      <div class="settings" data-settings></div>
+      <p class="foot-note">更多系统级选项请在 PC 客户端设置；节点页的 IP 显示为「(国家) 出口IP」。</p>
+    </div>
+
+    <div class="drawer" id="drawer">
+      <div class="drawer-backdrop" data-close-drawer></div>
+      <aside class="drawer-panel">
+        <div class="drawer-head"><span class="logo">V</span><strong>v2rayND</strong></div>
+        <div class="nav-label">总览</div>
+        <div class="nav-item" data-nav="dashboard">仪表盘</div>
+        <div class="nav-label">管理</div>
+        <div class="nav-item" data-nav="subscriptions">订阅</div>
+        <div class="nav-item" data-nav="profiles">节点配置</div>
+        <div class="nav-label">系统</div>
+        <div class="nav-item" data-nav="logs">日志</div>
+        <div class="nav-item active" data-nav="settings">设置</div>
+        <div class="nav-item" data-nav="https">HTTPS 设置</div>
+        <div class="nav-item" data-nav="about">关于</div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<div id="toast"></div>
+
+<script>
+function defaultSettings(){
+  return {
+    inbound: { port:9666, second:false, udp:true, sniff:true, routeOnly:false, lan:false, newPortLan:false,
+               dest:['http','tls'], user:'', pass:'' },
+    speed: { timeout:'10', concurrency:'4',
+             testUrl:'https://speed.cloudflare.com/__down?bytes=10000000',
+             pingUrl:'https://www.gstatic.com/generate_204',
+             ipApi:'https://api.ip.sb/geoip', udpTarget:'8.8.8.8:53' },
+    core: { log:true, level:'warning', fingerprint:'chrome',
+            ua:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            sendThrough:'', bindIf:'', muxRay:8, muxXudp:4, xudp443:'reject',
+            sboxMux:'h2mux', sboxPad:true, cache:true, hyUp:100, hyDown:100,
+            fragment:false, finalFragment:false },
+    app: { stats:true, realtime:true, keepOlder:false, geoInterval:'7', cert:'windows',
+           convertUrl:'https://sub.example.com/convert',
+           geoUrl:'https://github.com/v2fly/geoip/releases/latest/download/geoip.dat',
+           srsUrl:'https://github.com/SagerNet/sing-geosite/releases/latest/download/geosite.db',
+           templateUrl:'https://raw.githubusercontent.com/2dust/v2rayN/master/routeRules.json' },
+    routing: { xray:'IPIfNonMatch', sbox:'prefer_ipv4' },
+    coreTypes: [['VMess','Xray'],['VLESS','Xray'],['Shadowsocks','Xray'],['Trojan','Xray'],['Hysteria2','sing-box'],['TUIC','sing-box'],['WireGuard','sing-box']],
+    webdav: { url:'', user:'', pass:'' }
+  };
+}
+let S = defaultSettings();
+let dirty = false;
+let toastTimer = null;
+
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const get = (o, p) => p.split('.').reduce((x, k) => (x == null ? x : x[k]), o);
+const set = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); const t = ks.reduce((x, k) => x[k], o); t[last] = v; };
+
+const V = {
+  timeouts: [['5','5 秒'],['10','10 秒'],['15','15 秒'],['20','20 秒']],
+  mixed: [['1','1'],['2','2'],['4','4'],['8','8']],
+  ipApis: [['https://api.ip.sb/geoip','api.ip.sb'],['http://ip-api.com/json','ip-api.com'],['https://ipinfo.io/json','ipinfo.io']],
+  udpTargets: [['8.8.8.8:53','8.8.8.8:53'],['1.1.1.1:53','1.1.1.1:53'],['223.5.5.5:53','223.5.5.5:53']],
+  logLevels: [['debug','debug'],['info','info'],['warning','warning'],['error','error']],
+  fingerprints: [['chrome','chrome'],['firefox','firefox'],['safari','safari'],['randomized','randomized']],
+  userAgents: [['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36','默认 Chrome'],['Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)','iPhone'],['','不使用']],
+  xudp443: [['reject','reject'],['skip','skip'],['proxy','proxy']],
+  sboxMux: [['h2mux','h2mux'],['smux','smux'],['yamux','yamux']],
+  geoIntervals: [['1','每天'],['3','每 3 天'],['7','每 7 天'],['0','关闭']],
+  certs: [['windows','windows'],['linux','linux'],['macos','macos'],['none','不使用']],
+  xrayStrategies: [['AsIs','AsIs'],['IPIfNonMatch','IPIfNonMatch'],['IPOnDemand','IPOnDemand']],
+  sboxStrategies: [['prefer_ipv4','prefer_ipv4'],['prefer_ipv6','prefer_ipv6'],['ipv4_only','ipv4_only'],['ipv6_only','ipv6_only']]
+};
+
+function field(k, label, type, ph){
+  return `<label class="setting"><span class="s-label">${label}</span><input class="ctl" data-k="${k}" type="${type || 'text'}" value="${esc(get(S,k))}" placeholder="${ph || ''}"></label>`;
+}
+function selectField(k, label, opts){
+  const cur = String(get(S,k));
+  return `<label class="setting"><span class="s-label">${label}</span><select class="ctl" data-k="${k}">${opts.map(o => `<option value="${esc(o[0])}"${cur === o[0] ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+}
+function switchRow(k, label, hint){
+  return `<div class="switch-row"><div class="sw-text"><div class="sw-label">${label}</div>${hint ? `<div class="sw-hint">${hint}</div>` : ''}</div><label class="switch"><input type="checkbox" data-k="${k}"${get(S,k) ? ' checked' : ''}><i></i></label></div>`;
+}
+function chips(k, items){
+  const arr = get(S,k) || [];
+  return `<div class="chips">${items.map(v => `<button type="button" class="chip${arr.includes(v) ? ' on' : ''}" data-chip="${k}" data-val="${v}">${v.toUpperCase()}</button>`).join('')}</div>`;
+}
+function card(title, badge, body){
+  return `<section class="card"><div class="card-head"><h2>${title}</h2>${badge ? `<span class="card-badge">${badge}</span>` : ''}</div>${body}</section>`;
+}
+
+function cardsHtml(){
+  const cards = [];
+
+  cards.push(card('入站与本地端口', 'INBOUND', `
+    <div class="grid2">${field('inbound.port','本地端口','number')}${field('inbound.user','用户名','text','可留空')}</div>
+    <div class="switches">
+      ${switchRow('inbound.second','启用第二本地端口')}
+      ${switchRow('inbound.udp','UDP 转发')}
+      ${switchRow('inbound.sniff','流量嗅探')}
+      ${switchRow('inbound.routeOnly','仅路由（RouteOnly）')}
+      ${switchRow('inbound.lan','允许局域网连接')}
+      ${switchRow('inbound.newPortLan','局域网使用新端口')}
+    </div>
+    <div class="sub-label">目标覆盖</div>
+    ${chips('inbound.dest', ['http','tls','quic','stun'])}
+    ${field('inbound.pass','密码','password','可留空')}
+    <p class="card-note">修改本地端口后需重启内核生效；Web 控制台端口不受此处影响。</p>`));
+
+  cards.push(card('测速与 IP 信息', 'SPEEDTEST', `
+    <div class="grid2">${selectField('speed.timeout','测速超时',V.timeouts)}${selectField('speed.concurrency','混合测速并发',V.mixed)}</div>
+    ${field('speed.testUrl','测速地址（下载）')}
+    <div class="grid2">${field('speed.pingUrl','Ping 测试地址')}${selectField('speed.ipApi','IP 信息 API',V.ipApis)}</div>
+    <div class="grid2">${selectField('speed.udpTarget','UDP 测试目标',V.udpTargets)}</div>
+    <p class="card-note">节点列表显示「(国家) 出口 IP」，城市等信息忽略；测速时通过节点实际访问该 API。</p>`));
+
+  cards.push(card('核心参数', 'CORE', `
+    <div class="grid2">${selectField('core.level','日志等级',V.logLevels)}${selectField('core.fingerprint','默认指纹',V.fingerprints)}</div>
+    ${selectField('core.ua','默认 User-Agent',V.userAgents)}
+    <div class="grid2">${field('core.sendThrough','发送接口','text','可留空')}${field('core.bindIf','绑定网卡','text','可留空')}</div>
+    <div class="switches">
+      ${switchRow('core.log','启用日志')}
+      ${switchRow('core.cache','缓存文件（sing-box）')}
+      ${switchRow('core.fragment','启用分片')}
+      ${switchRow('core.finalFragment','最终分片')}
+    </div>
+    <div class="grid2">${field('core.muxRay','Mux 并发','number')}${field('core.muxXudp','XUDP 并发','number')}</div>
+    <div class="grid2">${selectField('core.xudp443','XUDP 代理 UDP443',V.xudp443)}${selectField('core.sboxMux','sing-box Mux 协议',V.sboxMux)}</div>
+    <div class="grid2">${field('core.hyUp','Hysteria2 上行（Mbps）','number')}${field('core.hyDown','Hysteria2 下行（Mbps）','number')}</div>
+    <p class="card-note">部分参数仅对 Xray 或 sing-box 生效，切换内核后按实际支持情况应用。</p>`));
+
+  cards.push(card('路由与 DNS', 'ROUTING', `
+    <div class="grid2">${selectField('routing.xray','Xray 域名策略',V.xrayStrategies)}${selectField('routing.sbox','sing-box 域名策略',V.sboxStrategies)}</div>
+    <div class="manage-row" style="margin-top:8px">
+      <div><div class="m-name">路由配置</div><div class="m-desc">默认直连 · 12 条规则</div></div>
+      <button class="tiny ghost" data-noop>管理</button>
+    </div>
+    <div class="manage-row">
+      <div><div class="m-name">DNS 配置</div><div class="m-desc">简单 DNS · 4 个服务器</div></div>
+      <button class="tiny ghost" data-noop>管理</button>
+    </div>
+    <p class="card-note">复杂规则编辑建议在 PC 客户端完成，Web 端保留常用策略与入口。</p>`));
+
+  cards.push(card('内核类型映射', 'CORE MAP', `
+    <div>${S.coreTypes.map((row, i) => `
+      <div class="ct-row">
+        <span class="ct-type">${esc(row[0])}</span>
+        <select class="ctl" data-ct="${i}">
+          ${['Xray','sing-box'].map(c => `<option${row[1] === c ? ' selected' : ''}>${c}</option>`).join('')}
+        </select>
+      </div>`).join('')}</div>
+    <p class="card-note">仅列出 Web 端允许修改的协议类型。</p>`));
+
+  cards.push(card('应用与更新', 'APP', `
+    <div class="switches">
+      ${switchRow('app.stats','启用流量统计')}
+      ${switchRow('app.realtime','显示实时速率')}
+      ${switchRow('app.keepOlder','去重时保留旧节点')}
+    </div>
+    <div class="grid2">${selectField('app.geoInterval','Geo 自动更新',V.geoIntervals)}${selectField('app.cert','根证书来源',V.certs)}</div>
+    ${field('app.convertUrl','订阅转换服务地址')}
+    <div class="grid2">${field('app.geoUrl','Geo 源 URL')}${field('app.srsUrl','SRS 源 URL')}</div>
+    ${field('app.templateUrl','路由规则模板源 URL')}
+    <p class="card-note">源地址留空则使用内置默认值；自动更新在后台执行。</p>`));
+
+  cards.push(card('WebDAV 备份', 'BACKUP', `
+    ${field('webdav.url','WebDAV 地址','text','https://dav.example.com/remote.php/dav/files/user')}
+    <div class="grid2">${field('webdav.user','用户名')}${field('webdav.pass','密码','password')}</div>
+    <div class="btn-row">
+      <button class="tiny primary" data-noop>立即备份</button>
+      <button class="tiny ghost" data-noop>从备份恢复</button>
+      <button class="tiny ghost" data-noop>测试连接</button>
+    </div>
+    <p class="card-note">备份包含订阅、节点与设置；恢复前会提示覆盖。</p>`));
+
+  cards.push(card('HTTPS 与访问', 'TLS', `
+    <div class="manage-row">
+      <div><div class="m-name">HTTPS</div><div class="m-desc">当前已关闭 · 9888 端口</div></div>
+      <button class="tiny ghost" data-noop>前往设置</button>
+    </div>
+    <p class="card-note">证书与端口在「HTTPS 设置」页维护，启用后容器会自动重启。</p>`));
+
+  return cards.join('');
+}
+
+function renderAll(){
+  $$('[data-settings]').forEach(el => { el.innerHTML = cardsHtml(); });
+  updateDirtyUi();
+}
+
+function markDirty(){
+  dirty = true;
+  updateDirtyUi();
+}
+
+function updateDirtyUi(){
+  $$('[data-dirty]').forEach(el => el.classList.toggle('on', dirty));
+}
+
+function toast(msg){
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1900);
+}
+
+function switchView(v){
+  $$('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  $('#view-pc').classList.toggle('hidden', v !== 'pc');
+  $('#view-portrait').classList.toggle('hidden', v !== 'portrait');
+  renderAll();
+}
+
+function toggleTheme(){
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+  $('#themeToggle').textContent = dark ? '深色' : '浅色';
+}
+
+document.addEventListener('input', (e) => {
+  const el = e.target.closest('[data-k]');
+  if(!el || el.tagName === 'SELECT' || el.type === 'checkbox') return;
+  const v = el.type === 'number' ? (el.value === '' ? '' : Number(el.value)) : el.value;
+  set(S, el.dataset.k, v);
+  markDirty();
+});
+
+document.addEventListener('change', (e) => {
+  const el = e.target.closest('[data-k]');
+  if(!el) return;
+  let v;
+  if(el.type === 'checkbox') v = el.checked;
+  else if(el.type === 'number') v = el.value === '' ? '' : Number(el.value);
+  else v = el.value;
+  set(S, el.dataset.k, v);
+  markDirty();
+});
+
+document.addEventListener('click', (e) => {
+  const chip = e.target.closest('[data-chip]');
+  if(chip){
+    const k = chip.dataset.chip;
+    const v = chip.dataset.val;
+    const arr = (get(S,k) || []).slice();
+    const i = arr.indexOf(v);
+    if(i >= 0) arr.splice(i,1); else arr.push(v);
+    set(S,k,arr);
+    renderAll();
+    markDirty();
+    return;
+  }
+
+  if(e.target.closest('[data-save]')){
+    dirty = false;
+    updateDirtyUi();
+    toast('设置已保存并应用（预览）');
+    return;
+  }
+
+  if(e.target.closest('[data-discard]')){
+    S = defaultSettings();
+    dirty = false;
+    renderAll();
+    toast('已放弃修改');
+    return;
+  }
+
+  const nav = e.target.closest('[data-nav]');
+  if(nav){
+    $('#drawer').classList.remove('open');
+    if(nav.dataset.nav !== 'settings') toast('预览仅包含设置页');
+    return;
+  }
+
+  if(e.target.closest('[data-close-drawer]')){ $('#drawer').classList.remove('open'); return; }
+  if(e.target.closest('#drawerBtn')){ $('#drawer').classList.add('open'); return; }
+
+  if(e.target.closest('[data-theme-toggle]')){ toggleTheme(); return; }
+
+  const viewBtn = e.target.closest('[data-view]');
+  if(viewBtn){ switchView(viewBtn.dataset.view); return; }
+
+  if(e.target.closest('[data-noop]')) toast('预览：未接入');
+});
+
+document.addEventListener('change', (e) => {
+  const sel = e.target.closest('[data-ct]');
+  if(!sel) return;
+  S.coreTypes[Number(sel.dataset.ct)][1] = sel.value;
+  markDirty();
+});
+
+$('#themeToggle').addEventListener('click', toggleTheme);
+renderAll();
+</script>
+</body>
+</html>
