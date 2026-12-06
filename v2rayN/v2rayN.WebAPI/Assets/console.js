@@ -21,6 +21,7 @@ let testState = null;
 let httpsInfo = null;
 let invalidIds = new Set();
 let routingProfiles = [];
+let currentProfileCache = null;
 let proxyMode = 'rule';
 let lastRuleRoutingId = localStorage.getItem('v2nd_rule_routing') || '';
 const INVALID_KEY = 'v2nd_invalid_ids';
@@ -382,7 +383,9 @@ function renderDashboardStats(s) {
   const traffic = s.traffic || {};
   const listeners = s.listeners || [];
   const mainListener = listeners.find((l) => l.name === 'local') || listeners[0];
-  const current = profilesCache.find((p) => p.indexId === s.currentProfileId) || profilesCache.find((p) => p.isCurrent);
+  const current = profilesCache.find((p) => p.indexId === s.currentProfileId) ||
+    profilesCache.find((p) => p.isCurrent) ||
+    (currentProfileCache && currentProfileCache.indexId === s.currentProfileId ? currentProfileCache : null);
   const exitIp = current ? formatIp(current.ipInfo) : '—';
   grid.innerHTML = [
     statCard({
@@ -394,8 +397,8 @@ function renderDashboardStats(s) {
     statCard({
       icon: 'ip', k: '出口 IP',
       v: exitIp,
-      sub: current ? (current.ipInfo ? '当前节点出口' : '尚未获取出口 IP') : '未选择节点',
-      tone: current && current.ipInfo ? 'ok' : 'warn'
+      sub: s.currentProfileId ? (current && current.ipInfo ? '当前节点出口' : '尚未获取出口 IP') : '未选择节点',
+      tone: s.currentProfileId && current && current.ipInfo ? 'ok' : 'warn'
     }),
     statCard({
       icon: 'traffic', k: '上传 / 下载',
@@ -449,6 +452,21 @@ async function loadStatus() {
     const res = await api('/api/status');
     const s = res.data || {};
     lastStatus = s;
+    if (s.currentProfileId) {
+      const cached = profilesCache.find((p) => p.indexId === s.currentProfileId);
+      if (cached) {
+        currentProfileCache = cached;
+      } else if (!currentProfileCache || currentProfileCache.indexId !== s.currentProfileId) {
+        try {
+          const cr = await api('/api/profiles?subscriptionId=');
+          currentProfileCache = (cr.data || []).find((p) => p.indexId === s.currentProfileId) || null;
+        } catch (e) {
+          currentProfileCache = null;
+        }
+      }
+    } else {
+      currentProfileCache = null;
+    }
     const running = !!s.coreRunning;
     $('coreDot').className = 'dot ' + (running ? 'on' : 'off');
     $('coreText').textContent = running ? ('运行中 · ' + (s.coreType || '')) : '已停止';
@@ -656,6 +674,8 @@ async function loadProfiles() {
     profilesCache.forEach((p) => {
       if (!profileSeqMap.has(p.indexId)) profileSeqMap.set(p.indexId, profileSeqMap.size + 1);
     });
+    const currentProfile = profilesCache.find((p) => p.isCurrent || (lastStatus && p.indexId === lastStatus.currentProfileId));
+    if (currentProfile) currentProfileCache = currentProfile;
     if (lastStatus) renderDashboardStats(lastStatus);
     invalidIds.forEach((id) => {
       const p = profilesCache.find((x) => x.indexId === id);
