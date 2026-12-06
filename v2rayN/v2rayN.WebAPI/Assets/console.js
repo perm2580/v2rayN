@@ -873,11 +873,17 @@ async function runBatch(action) {
   }
 }
 
+function testSignature(action, p) {
+  return action === 'Realping'
+    ? String(p.delay)
+    : String(p.delay) + '|' + String(Number(p.speed || 0));
+}
+
 function beginTest(action, ids) {
   endTest(false);
   const baseline = new Map();
   profilesCache.forEach((p) => {
-    if (ids.indexOf(p.indexId) >= 0) baseline.set(p.indexId, action === 'Realping' ? p.delay : Number(p.speed || 0));
+    if (ids.indexOf(p.indexId) >= 0) baseline.set(p.indexId, testSignature(action, p));
   });
   testState = { action: action, ids: ids, baseline: baseline, timer: null, lastOps: Date.now() };
   $('testProgress').classList.remove('hidden');
@@ -903,7 +909,7 @@ async function pollTest() {
   testState.ids.forEach((id) => {
     const p = profilesCache.find((x) => x.indexId === id);
     if (!p) return;
-    const cur = testState.action === 'Realping' ? p.delay : Number(p.speed || 0);
+    const cur = testSignature(testState.action, p);
     if (cur !== testState.baseline.get(id)) done++;
   });
   updateTestProgress(done);
@@ -1704,7 +1710,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* 节点 */
   on('importProfilesBtn', 'click', openImportModal);
   on('testLatencyAll', 'click', () => runBatch('Realping'));
-  on('speedTestAll', 'click', () => runBatch('Speedtest'));
+  on('speedTestAll', 'click', () => runBatch('Mixedtest'));
   on('deleteInvalid', 'click', moveInvalidProfiles);
   on('stopTestBtn', 'click', stopTest);
   on('profileList', 'click', (e) => {
