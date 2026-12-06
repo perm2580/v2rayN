@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
-<head>
+<html lang="zh-CN" data-theme="light" data-immersive-translate-page-theme="light"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>设置页预览 · 侧边栏 / PC / 竖屏</title>
@@ -163,7 +162,7 @@ select.ctl{appearance:none;background-image:linear-gradient(45deg,transparent 50
   .phone-body{overflow:visible}
 }
 </style>
-</head>
+<style data-id="immersive-translate-input-injected-css"></style></head>
 <body>
 
 <div class="preview-head">
@@ -174,7 +173,7 @@ select.ctl{appearance:none;background-image:linear-gradient(45deg,transparent 50
   <div class="preview-actions">
     <div class="view-tabs">
       <button data-view="pc" class="active">PC</button>
-      <button data-view="portrait">竖屏</button>
+      <button data-view="portrait" class="">竖屏</button>
     </div>
     <button class="theme-toggle" id="themeToggle">深色</button>
   </div>
@@ -186,33 +185,33 @@ select.ctl{appearance:none;background-image:linear-gradient(45deg,transparent 50
     <aside class="sidebar">
       <div class="nav-label">总览</div>
       <div class="nav-item" data-nav="dashboard">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect></svg>
         仪表盘
       </div>
       <div class="nav-label">管理</div>
       <div class="nav-item" data-nav="subscriptions">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h16M4 16h10"/><path d="M18 14v6M15 17h6"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h16M4 16h10"></path><path d="M18 14v6M15 17h6"></path></svg>
         订阅
       </div>
       <div class="nav-item" data-nav="profiles">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2.4"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path><circle cx="19" cy="18" r="2.4"></circle></svg>
         节点配置
       </div>
       <div class="nav-label">系统</div>
       <div class="nav-item" data-nav="logs">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"></rect><path d="M7 9l3 3-3 3M13 15h4"></path></svg>
         日志
       </div>
       <div class="nav-item active" data-nav="settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"></path><circle cx="15" cy="7" r="2"></circle><circle cx="9" cy="12" r="2"></circle><circle cx="17" cy="17" r="2"></circle></svg>
         设置
       </div>
       <div class="nav-item" data-nav="https">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
         HTTPS 设置
       </div>
       <div class="nav-item" data-nav="about">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><circle cx="12" cy="7.6" r=".9" fill="currentColor" stroke="none"></circle></svg>
         关于
       </div>
       <div class="side-foot">v2rayND · WebAPI<br><span>8.0.3-20261205.11</span></div>
@@ -220,8 +219,8 @@ select.ctl{appearance:none;background-image:linear-gradient(45deg,transparent 50
 
     <div class="main-col">
       <header class="topbar">
-        <button class="icon-btn" data-noop aria-label="菜单">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <button class="icon-btn" data-noop="" aria-label="菜单">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
         </button>
         <div class="brand">
           <span class="logo">V</span>
@@ -229,13 +228,13 @@ select.ctl{appearance:none;background-image:linear-gradient(45deg,transparent 50
         </div>
         <div class="core-pill"><span class="dot on"></span>运行中 · Xray</div>
         <div class="top-actions">
-          <button class="icon-btn" data-theme-toggle aria-label="切换主题">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/></svg>
+          <button class="icon-btn" data-theme-toggle="" aria-label="切换主题">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"></path></svg>
           </button>
-          <button class="icon-btn" data-noop aria-label="通知">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <button class="icon-btn" data-noop="" aria-label="通知">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg>
           </button>
-          <button class="avatar" data-noop>管</button>
+          <button class="avatar" data-noop="">管</button>
         </div>
       </header>
 
@@ -243,12 +242,120 @@ select.ctl{appearance:none;background-image:linear-gradient(45deg,transparent 50
         <div class="page-head">
           <div><h1>设置</h1><p>核心、入站、测速、路由与应用参数</p></div>
           <div class="head-actions">
-            <span class="dirty-badge" data-dirty>未保存</span>
-            <button class="ghost" data-discard>放弃修改</button>
-            <button class="primary" data-save>保存并应用</button>
+            <span class="dirty-badge on" data-dirty="">未保存</span>
+            <button class="ghost" data-discard="">放弃修改</button>
+            <button class="primary" data-save="">保存并应用</button>
           </div>
         </div>
-        <div class="settings" data-settings></div>
+        <div class="settings" data-settings=""><section class="card"><div class="card-head"><h2>入站与本地端口</h2><span class="card-badge">INBOUND</span></div>
+    <div class="grid2"><label class="setting"><span class="s-label">本地端口</span><input class="ctl" data-k="inbound.port" type="number" value="9666" placeholder=""></label><label class="setting"><span class="s-label">用户名</span><input class="ctl" data-k="inbound.user" type="text" value="" placeholder="可留空"></label></div>
+    <div class="switches">
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">启用第二本地端口</div></div><label class="switch"><input type="checkbox" data-k="inbound.second"><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">UDP 转发</div></div><label class="switch"><input type="checkbox" data-k="inbound.udp" checked=""><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">流量嗅探</div></div><label class="switch"><input type="checkbox" data-k="inbound.sniff" checked=""><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">仅路由（RouteOnly）</div></div><label class="switch"><input type="checkbox" data-k="inbound.routeOnly"><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">允许局域网连接</div></div><label class="switch"><input type="checkbox" data-k="inbound.lan"><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">局域网使用新端口</div></div><label class="switch"><input type="checkbox" data-k="inbound.newPortLan"><i></i></label></div>
+    </div>
+    <div class="sub-label">目标覆盖</div>
+    <div class="chips"><button type="button" class="chip on" data-chip="inbound.dest" data-val="http">HTTP</button><button type="button" class="chip on" data-chip="inbound.dest" data-val="tls">TLS</button><button type="button" class="chip" data-chip="inbound.dest" data-val="quic">QUIC</button><button type="button" class="chip" data-chip="inbound.dest" data-val="stun">STUN</button></div>
+    <label class="setting"><span class="s-label">密码</span><input class="ctl" data-k="inbound.pass" type="password" value="" placeholder="可留空"></label>
+    <p class="card-note">修改本地端口后需重启内核生效；Web 控制台端口不受此处影响。</p></section><section class="card"><div class="card-head"><h2>测速与 IP 信息</h2><span class="card-badge">SPEEDTEST</span></div>
+    <div class="grid2"><label class="setting"><span class="s-label">测速超时</span><select class="ctl" data-k="speed.timeout"><option value="5">5 秒</option><option value="10" selected="">10 秒</option><option value="15">15 秒</option><option value="20">20 秒</option></select></label><label class="setting"><span class="s-label">混合测速并发</span><select class="ctl" data-k="speed.concurrency"><option value="1">1</option><option value="2">2</option><option value="4" selected="">4</option><option value="8">8</option></select></label></div>
+    <label class="setting"><span class="s-label">测速地址（下载）</span><input class="ctl" data-k="speed.testUrl" type="text" value="https://speed.cloudflare.com/__down?bytes=10000000" placeholder=""></label>
+    <div class="grid2"><label class="setting"><span class="s-label">Ping 测试地址</span><input class="ctl" data-k="speed.pingUrl" type="text" value="https://www.gstatic.com/generate_204" placeholder=""></label><label class="setting"><span class="s-label">IP 信息 API</span><select class="ctl" data-k="speed.ipApi"><option value="https://api.ip.sb/geoip" selected="">api.ip.sb</option><option value="http://ip-api.com/json">ip-api.com</option><option value="https://ipinfo.io/json">ipinfo.io</option></select></label></div>
+    <div class="grid2"><label class="setting"><span class="s-label">UDP 测试目标</span><select class="ctl" data-k="speed.udpTarget"><option value="8.8.8.8:53" selected="">8.8.8.8:53</option><option value="1.1.1.1:53">1.1.1.1:53</option><option value="223.5.5.5:53">223.5.5.5:53</option></select></label></div>
+    <p class="card-note">节点列表显示「(国家) 出口 IP」，城市等信息忽略；测速时通过节点实际访问该 API。</p></section><section class="card"><div class="card-head"><h2>核心参数</h2><span class="card-badge">CORE</span></div>
+    <div class="grid2"><label class="setting"><span class="s-label">日志等级</span><select class="ctl" data-k="core.level"><option value="debug">debug</option><option value="info">info</option><option value="warning" selected="">warning</option><option value="error">error</option></select></label><label class="setting"><span class="s-label">默认指纹</span><select class="ctl" data-k="core.fingerprint"><option value="chrome" selected="">chrome</option><option value="firefox">firefox</option><option value="safari">safari</option><option value="randomized">randomized</option></select></label></div>
+    <label class="setting"><span class="s-label">默认 User-Agent</span><select class="ctl" data-k="core.ua"><option value="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" selected="">默认 Chrome</option><option value="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)">iPhone</option><option value="">不使用</option></select></label>
+    <div class="grid2"><label class="setting"><span class="s-label">发送接口</span><input class="ctl" data-k="core.sendThrough" type="text" value="" placeholder="可留空"></label><label class="setting"><span class="s-label">绑定网卡</span><input class="ctl" data-k="core.bindIf" type="text" value="" placeholder="可留空"></label></div>
+    <div class="switches">
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">启用日志</div></div><label class="switch"><input type="checkbox" data-k="core.log" checked=""><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">缓存文件（sing-box）</div></div><label class="switch"><input type="checkbox" data-k="core.cache" checked=""><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">启用分片</div></div><label class="switch"><input type="checkbox" data-k="core.fragment"><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">最终分片</div></div><label class="switch"><input type="checkbox" data-k="core.finalFragment"><i></i></label></div>
+    </div>
+    <div class="grid2"><label class="setting"><span class="s-label">Mux 并发</span><input class="ctl" data-k="core.muxRay" type="number" value="8" placeholder=""></label><label class="setting"><span class="s-label">XUDP 并发</span><input class="ctl" data-k="core.muxXudp" type="number" value="4" placeholder=""></label></div>
+    <div class="grid2"><label class="setting"><span class="s-label">XUDP 代理 UDP443</span><select class="ctl" data-k="core.xudp443"><option value="reject" selected="">reject</option><option value="skip">skip</option><option value="proxy">proxy</option></select></label><label class="setting"><span class="s-label">sing-box Mux 协议</span><select class="ctl" data-k="core.sboxMux"><option value="h2mux" selected="">h2mux</option><option value="smux">smux</option><option value="yamux">yamux</option></select></label></div>
+    <div class="grid2"><label class="setting"><span class="s-label">Hysteria2 上行（Mbps）</span><input class="ctl" data-k="core.hyUp" type="number" value="100" placeholder=""></label><label class="setting"><span class="s-label">Hysteria2 下行（Mbps）</span><input class="ctl" data-k="core.hyDown" type="number" value="100" placeholder=""></label></div>
+    <p class="card-note">部分参数仅对 Xray 或 sing-box 生效，切换内核后按实际支持情况应用。</p></section><section class="card"><div class="card-head"><h2>路由与 DNS</h2><span class="card-badge">ROUTING</span></div>
+    <div class="grid2"><label class="setting"><span class="s-label">Xray 域名策略</span><select class="ctl" data-k="routing.xray"><option value="AsIs">AsIs</option><option value="IPIfNonMatch" selected="">IPIfNonMatch</option><option value="IPOnDemand">IPOnDemand</option></select></label><label class="setting"><span class="s-label">sing-box 域名策略</span><select class="ctl" data-k="routing.sbox"><option value="prefer_ipv4" selected="">prefer_ipv4</option><option value="prefer_ipv6">prefer_ipv6</option><option value="ipv4_only">ipv4_only</option><option value="ipv6_only">ipv6_only</option></select></label></div>
+    <div class="manage-row" style="margin-top:8px">
+      <div><div class="m-name">路由配置</div><div class="m-desc">默认直连 · 12 条规则</div></div>
+      <button class="tiny ghost" data-noop="">管理</button>
+    </div>
+    <div class="manage-row">
+      <div><div class="m-name">DNS 配置</div><div class="m-desc">简单 DNS · 4 个服务器</div></div>
+      <button class="tiny ghost" data-noop="">管理</button>
+    </div>
+    <p class="card-note">复杂规则编辑建议在 PC 客户端完成，Web 端保留常用策略与入口。</p></section><section class="card"><div class="card-head"><h2>内核类型映射</h2><span class="card-badge">CORE MAP</span></div>
+    <div>
+      <div class="ct-row">
+        <span class="ct-type">VMess</span>
+        <select class="ctl" data-ct="0">
+          <option selected="">Xray</option><option>sing-box</option>
+        </select>
+      </div>
+      <div class="ct-row">
+        <span class="ct-type">VLESS</span>
+        <select class="ctl" data-ct="1">
+          <option selected="">Xray</option><option>sing-box</option>
+        </select>
+      </div>
+      <div class="ct-row">
+        <span class="ct-type">Shadowsocks</span>
+        <select class="ctl" data-ct="2">
+          <option selected="">Xray</option><option>sing-box</option>
+        </select>
+      </div>
+      <div class="ct-row">
+        <span class="ct-type">Trojan</span>
+        <select class="ctl" data-ct="3">
+          <option selected="">Xray</option><option>sing-box</option>
+        </select>
+      </div>
+      <div class="ct-row">
+        <span class="ct-type">Hysteria2</span>
+        <select class="ctl" data-ct="4">
+          <option>Xray</option><option selected="">sing-box</option>
+        </select>
+      </div>
+      <div class="ct-row">
+        <span class="ct-type">TUIC</span>
+        <select class="ctl" data-ct="5">
+          <option>Xray</option><option selected="">sing-box</option>
+        </select>
+      </div>
+      <div class="ct-row">
+        <span class="ct-type">WireGuard</span>
+        <select class="ctl" data-ct="6">
+          <option>Xray</option><option selected="">sing-box</option>
+        </select>
+      </div></div>
+    <p class="card-note">仅列出 Web 端允许修改的协议类型。</p></section><section class="card"><div class="card-head"><h2>应用与更新</h2><span class="card-badge">APP</span></div>
+    <div class="switches">
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">启用流量统计</div></div><label class="switch"><input type="checkbox" data-k="app.stats" checked=""><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">显示实时速率</div></div><label class="switch"><input type="checkbox" data-k="app.realtime" checked=""><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">去重时保留旧节点</div></div><label class="switch"><input type="checkbox" data-k="app.keepOlder"><i></i></label></div>
+    </div>
+    <div class="grid2"><label class="setting"><span class="s-label">Geo 自动更新</span><select class="ctl" data-k="app.geoInterval"><option value="1">每天</option><option value="3">每 3 天</option><option value="7" selected="">每 7 天</option><option value="0">关闭</option></select></label><label class="setting"><span class="s-label">根证书来源</span><select class="ctl" data-k="app.cert"><option value="windows" selected="">windows</option><option value="linux">linux</option><option value="macos">macos</option><option value="none">不使用</option></select></label></div>
+    <label class="setting"><span class="s-label">订阅转换服务地址</span><input class="ctl" data-k="app.convertUrl" type="text" value="https://sub.example.com/convert" placeholder=""></label>
+    <div class="grid2"><label class="setting"><span class="s-label">Geo 源 URL</span><input class="ctl" data-k="app.geoUrl" type="text" value="https://github.com/v2fly/geoip/releases/latest/download/geoip.dat" placeholder=""></label><label class="setting"><span class="s-label">SRS 源 URL</span><input class="ctl" data-k="app.srsUrl" type="text" value="https://github.com/SagerNet/sing-geosite/releases/latest/download/geosite.db" placeholder=""></label></div>
+    <label class="setting"><span class="s-label">路由规则模板源 URL</span><input class="ctl" data-k="app.templateUrl" type="text" value="https://raw.githubusercontent.com/2dust/v2rayN/master/routeRules.json" placeholder=""></label>
+    <p class="card-note">源地址留空则使用内置默认值；自动更新在后台执行。</p></section><section class="card"><div class="card-head"><h2>WebDAV 备份</h2><span class="card-badge">BACKUP</span></div>
+    <label class="setting"><span class="s-label">WebDAV 地址</span><input class="ctl" data-k="webdav.url" type="text" value="" placeholder="https://dav.example.com/remote.php/dav/files/user"></label>
+    <div class="grid2"><label class="setting"><span class="s-label">用户名</span><input class="ctl" data-k="webdav.user" type="text" value="" placeholder=""></label><label class="setting"><span class="s-label">密码</span><input class="ctl" data-k="webdav.pass" type="password" value="" placeholder=""></label></div>
+    <div class="btn-row">
+      <button class="tiny primary" data-noop="">立即备份</button>
+      <button class="tiny ghost" data-noop="">从备份恢复</button>
+      <button class="tiny ghost" data-noop="">测试连接</button>
+    </div>
+    <p class="card-note">备份包含订阅、节点与设置；恢复前会提示覆盖。</p></section><section class="card"><div class="card-head"><h2>HTTPS 与访问</h2><span class="card-badge">TLS</span></div>
+    <div class="manage-row">
+      <div><div class="m-name">HTTPS</div><div class="m-desc">当前已关闭 · 9888 端口</div></div>
+      <button class="tiny ghost" data-noop="">前往设置</button>
+    </div>
+    <p class="card-note">证书与端口在「HTTPS 设置」页维护，启用后容器会自动重启。</p></section></div>
         <p class="foot-note">说明：系统代理、TUN、热键属于 PC 客户端本机功能，Web 端不提供；路由/DNS 的复杂规则编辑建议在 PC 客户端完成。</p>
       </main>
     </div>
@@ -260,22 +367,130 @@ select.ctl{appearance:none;background-image:linear-gradient(45deg,transparent 50
   <div class="phone">
     <header class="phone-top">
       <button class="icon-btn" id="drawerBtn" aria-label="菜单">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
       </button>
       <span class="phone-title">设置</span>
-      <button class="primary" data-save>保存</button>
+      <button class="primary" data-save="">保存</button>
     </header>
     <div class="phone-body">
       <div class="page-head">
         <div><h1>设置</h1><p>核心与测速参数</p></div>
-        <span class="dirty-badge" data-dirty>未保存</span>
+        <span class="dirty-badge on" data-dirty="">未保存</span>
       </div>
-      <div class="settings" data-settings></div>
+      <div class="settings" data-settings=""><section class="card"><div class="card-head"><h2>入站与本地端口</h2><span class="card-badge">INBOUND</span></div>
+    <div class="grid2"><label class="setting"><span class="s-label">本地端口</span><input class="ctl" data-k="inbound.port" type="number" value="9666" placeholder=""></label><label class="setting"><span class="s-label">用户名</span><input class="ctl" data-k="inbound.user" type="text" value="" placeholder="可留空"></label></div>
+    <div class="switches">
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">启用第二本地端口</div></div><label class="switch"><input type="checkbox" data-k="inbound.second"><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">UDP 转发</div></div><label class="switch"><input type="checkbox" data-k="inbound.udp" checked=""><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">流量嗅探</div></div><label class="switch"><input type="checkbox" data-k="inbound.sniff" checked=""><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">仅路由（RouteOnly）</div></div><label class="switch"><input type="checkbox" data-k="inbound.routeOnly"><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">允许局域网连接</div></div><label class="switch"><input type="checkbox" data-k="inbound.lan"><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">局域网使用新端口</div></div><label class="switch"><input type="checkbox" data-k="inbound.newPortLan"><i></i></label></div>
+    </div>
+    <div class="sub-label">目标覆盖</div>
+    <div class="chips"><button type="button" class="chip on" data-chip="inbound.dest" data-val="http">HTTP</button><button type="button" class="chip on" data-chip="inbound.dest" data-val="tls">TLS</button><button type="button" class="chip" data-chip="inbound.dest" data-val="quic">QUIC</button><button type="button" class="chip" data-chip="inbound.dest" data-val="stun">STUN</button></div>
+    <label class="setting"><span class="s-label">密码</span><input class="ctl" data-k="inbound.pass" type="password" value="" placeholder="可留空"></label>
+    <p class="card-note">修改本地端口后需重启内核生效；Web 控制台端口不受此处影响。</p></section><section class="card"><div class="card-head"><h2>测速与 IP 信息</h2><span class="card-badge">SPEEDTEST</span></div>
+    <div class="grid2"><label class="setting"><span class="s-label">测速超时</span><select class="ctl" data-k="speed.timeout"><option value="5">5 秒</option><option value="10" selected="">10 秒</option><option value="15">15 秒</option><option value="20">20 秒</option></select></label><label class="setting"><span class="s-label">混合测速并发</span><select class="ctl" data-k="speed.concurrency"><option value="1">1</option><option value="2">2</option><option value="4" selected="">4</option><option value="8">8</option></select></label></div>
+    <label class="setting"><span class="s-label">测速地址（下载）</span><input class="ctl" data-k="speed.testUrl" type="text" value="https://speed.cloudflare.com/__down?bytes=10000000" placeholder=""></label>
+    <div class="grid2"><label class="setting"><span class="s-label">Ping 测试地址</span><input class="ctl" data-k="speed.pingUrl" type="text" value="https://www.gstatic.com/generate_204" placeholder=""></label><label class="setting"><span class="s-label">IP 信息 API</span><select class="ctl" data-k="speed.ipApi"><option value="https://api.ip.sb/geoip" selected="">api.ip.sb</option><option value="http://ip-api.com/json">ip-api.com</option><option value="https://ipinfo.io/json">ipinfo.io</option></select></label></div>
+    <div class="grid2"><label class="setting"><span class="s-label">UDP 测试目标</span><select class="ctl" data-k="speed.udpTarget"><option value="8.8.8.8:53" selected="">8.8.8.8:53</option><option value="1.1.1.1:53">1.1.1.1:53</option><option value="223.5.5.5:53">223.5.5.5:53</option></select></label></div>
+    <p class="card-note">节点列表显示「(国家) 出口 IP」，城市等信息忽略；测速时通过节点实际访问该 API。</p></section><section class="card"><div class="card-head"><h2>核心参数</h2><span class="card-badge">CORE</span></div>
+    <div class="grid2"><label class="setting"><span class="s-label">日志等级</span><select class="ctl" data-k="core.level"><option value="debug">debug</option><option value="info">info</option><option value="warning" selected="">warning</option><option value="error">error</option></select></label><label class="setting"><span class="s-label">默认指纹</span><select class="ctl" data-k="core.fingerprint"><option value="chrome" selected="">chrome</option><option value="firefox">firefox</option><option value="safari">safari</option><option value="randomized">randomized</option></select></label></div>
+    <label class="setting"><span class="s-label">默认 User-Agent</span><select class="ctl" data-k="core.ua"><option value="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" selected="">默认 Chrome</option><option value="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)">iPhone</option><option value="">不使用</option></select></label>
+    <div class="grid2"><label class="setting"><span class="s-label">发送接口</span><input class="ctl" data-k="core.sendThrough" type="text" value="" placeholder="可留空"></label><label class="setting"><span class="s-label">绑定网卡</span><input class="ctl" data-k="core.bindIf" type="text" value="" placeholder="可留空"></label></div>
+    <div class="switches">
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">启用日志</div></div><label class="switch"><input type="checkbox" data-k="core.log" checked=""><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">缓存文件（sing-box）</div></div><label class="switch"><input type="checkbox" data-k="core.cache" checked=""><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">启用分片</div></div><label class="switch"><input type="checkbox" data-k="core.fragment"><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">最终分片</div></div><label class="switch"><input type="checkbox" data-k="core.finalFragment"><i></i></label></div>
+    </div>
+    <div class="grid2"><label class="setting"><span class="s-label">Mux 并发</span><input class="ctl" data-k="core.muxRay" type="number" value="8" placeholder=""></label><label class="setting"><span class="s-label">XUDP 并发</span><input class="ctl" data-k="core.muxXudp" type="number" value="4" placeholder=""></label></div>
+    <div class="grid2"><label class="setting"><span class="s-label">XUDP 代理 UDP443</span><select class="ctl" data-k="core.xudp443"><option value="reject" selected="">reject</option><option value="skip">skip</option><option value="proxy">proxy</option></select></label><label class="setting"><span class="s-label">sing-box Mux 协议</span><select class="ctl" data-k="core.sboxMux"><option value="h2mux" selected="">h2mux</option><option value="smux">smux</option><option value="yamux">yamux</option></select></label></div>
+    <div class="grid2"><label class="setting"><span class="s-label">Hysteria2 上行（Mbps）</span><input class="ctl" data-k="core.hyUp" type="number" value="100" placeholder=""></label><label class="setting"><span class="s-label">Hysteria2 下行（Mbps）</span><input class="ctl" data-k="core.hyDown" type="number" value="100" placeholder=""></label></div>
+    <p class="card-note">部分参数仅对 Xray 或 sing-box 生效，切换内核后按实际支持情况应用。</p></section><section class="card"><div class="card-head"><h2>路由与 DNS</h2><span class="card-badge">ROUTING</span></div>
+    <div class="grid2"><label class="setting"><span class="s-label">Xray 域名策略</span><select class="ctl" data-k="routing.xray"><option value="AsIs">AsIs</option><option value="IPIfNonMatch" selected="">IPIfNonMatch</option><option value="IPOnDemand">IPOnDemand</option></select></label><label class="setting"><span class="s-label">sing-box 域名策略</span><select class="ctl" data-k="routing.sbox"><option value="prefer_ipv4" selected="">prefer_ipv4</option><option value="prefer_ipv6">prefer_ipv6</option><option value="ipv4_only">ipv4_only</option><option value="ipv6_only">ipv6_only</option></select></label></div>
+    <div class="manage-row" style="margin-top:8px">
+      <div><div class="m-name">路由配置</div><div class="m-desc">默认直连 · 12 条规则</div></div>
+      <button class="tiny ghost" data-noop="">管理</button>
+    </div>
+    <div class="manage-row">
+      <div><div class="m-name">DNS 配置</div><div class="m-desc">简单 DNS · 4 个服务器</div></div>
+      <button class="tiny ghost" data-noop="">管理</button>
+    </div>
+    <p class="card-note">复杂规则编辑建议在 PC 客户端完成，Web 端保留常用策略与入口。</p></section><section class="card"><div class="card-head"><h2>内核类型映射</h2><span class="card-badge">CORE MAP</span></div>
+    <div>
+      <div class="ct-row">
+        <span class="ct-type">VMess</span>
+        <select class="ctl" data-ct="0">
+          <option selected="">Xray</option><option>sing-box</option>
+        </select>
+      </div>
+      <div class="ct-row">
+        <span class="ct-type">VLESS</span>
+        <select class="ctl" data-ct="1">
+          <option selected="">Xray</option><option>sing-box</option>
+        </select>
+      </div>
+      <div class="ct-row">
+        <span class="ct-type">Shadowsocks</span>
+        <select class="ctl" data-ct="2">
+          <option selected="">Xray</option><option>sing-box</option>
+        </select>
+      </div>
+      <div class="ct-row">
+        <span class="ct-type">Trojan</span>
+        <select class="ctl" data-ct="3">
+          <option selected="">Xray</option><option>sing-box</option>
+        </select>
+      </div>
+      <div class="ct-row">
+        <span class="ct-type">Hysteria2</span>
+        <select class="ctl" data-ct="4">
+          <option>Xray</option><option selected="">sing-box</option>
+        </select>
+      </div>
+      <div class="ct-row">
+        <span class="ct-type">TUIC</span>
+        <select class="ctl" data-ct="5">
+          <option>Xray</option><option selected="">sing-box</option>
+        </select>
+      </div>
+      <div class="ct-row">
+        <span class="ct-type">WireGuard</span>
+        <select class="ctl" data-ct="6">
+          <option>Xray</option><option selected="">sing-box</option>
+        </select>
+      </div></div>
+    <p class="card-note">仅列出 Web 端允许修改的协议类型。</p></section><section class="card"><div class="card-head"><h2>应用与更新</h2><span class="card-badge">APP</span></div>
+    <div class="switches">
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">启用流量统计</div></div><label class="switch"><input type="checkbox" data-k="app.stats" checked=""><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">显示实时速率</div></div><label class="switch"><input type="checkbox" data-k="app.realtime" checked=""><i></i></label></div>
+      <div class="switch-row"><div class="sw-text"><div class="sw-label">去重时保留旧节点</div></div><label class="switch"><input type="checkbox" data-k="app.keepOlder"><i></i></label></div>
+    </div>
+    <div class="grid2"><label class="setting"><span class="s-label">Geo 自动更新</span><select class="ctl" data-k="app.geoInterval"><option value="1">每天</option><option value="3">每 3 天</option><option value="7" selected="">每 7 天</option><option value="0">关闭</option></select></label><label class="setting"><span class="s-label">根证书来源</span><select class="ctl" data-k="app.cert"><option value="windows" selected="">windows</option><option value="linux">linux</option><option value="macos">macos</option><option value="none">不使用</option></select></label></div>
+    <label class="setting"><span class="s-label">订阅转换服务地址</span><input class="ctl" data-k="app.convertUrl" type="text" value="https://sub.example.com/convert" placeholder=""></label>
+    <div class="grid2"><label class="setting"><span class="s-label">Geo 源 URL</span><input class="ctl" data-k="app.geoUrl" type="text" value="https://github.com/v2fly/geoip/releases/latest/download/geoip.dat" placeholder=""></label><label class="setting"><span class="s-label">SRS 源 URL</span><input class="ctl" data-k="app.srsUrl" type="text" value="https://github.com/SagerNet/sing-geosite/releases/latest/download/geosite.db" placeholder=""></label></div>
+    <label class="setting"><span class="s-label">路由规则模板源 URL</span><input class="ctl" data-k="app.templateUrl" type="text" value="https://raw.githubusercontent.com/2dust/v2rayN/master/routeRules.json" placeholder=""></label>
+    <p class="card-note">源地址留空则使用内置默认值；自动更新在后台执行。</p></section><section class="card"><div class="card-head"><h2>WebDAV 备份</h2><span class="card-badge">BACKUP</span></div>
+    <label class="setting"><span class="s-label">WebDAV 地址</span><input class="ctl" data-k="webdav.url" type="text" value="" placeholder="https://dav.example.com/remote.php/dav/files/user"></label>
+    <div class="grid2"><label class="setting"><span class="s-label">用户名</span><input class="ctl" data-k="webdav.user" type="text" value="" placeholder=""></label><label class="setting"><span class="s-label">密码</span><input class="ctl" data-k="webdav.pass" type="password" value="" placeholder=""></label></div>
+    <div class="btn-row">
+      <button class="tiny primary" data-noop="">立即备份</button>
+      <button class="tiny ghost" data-noop="">从备份恢复</button>
+      <button class="tiny ghost" data-noop="">测试连接</button>
+    </div>
+    <p class="card-note">备份包含订阅、节点与设置；恢复前会提示覆盖。</p></section><section class="card"><div class="card-head"><h2>HTTPS 与访问</h2><span class="card-badge">TLS</span></div>
+    <div class="manage-row">
+      <div><div class="m-name">HTTPS</div><div class="m-desc">当前已关闭 · 9888 端口</div></div>
+      <button class="tiny ghost" data-noop="">前往设置</button>
+    </div>
+    <p class="card-note">证书与端口在「HTTPS 设置」页维护，启用后容器会自动重启。</p></section></div>
       <p class="foot-note">更多系统级选项请在 PC 客户端设置；节点页的 IP 显示为「(国家) 出口IP」。</p>
     </div>
 
     <div class="drawer" id="drawer">
-      <div class="drawer-backdrop" data-close-drawer></div>
+      <div class="drawer-backdrop" data-close-drawer=""></div>
       <aside class="drawer-panel">
         <div class="drawer-head"><span class="logo">V</span><strong>v2rayND</strong></div>
         <div class="nav-label">总览</div>
@@ -293,7 +508,7 @@ select.ctl{appearance:none;background-image:linear-gradient(45deg,transparent 50
   </div>
 </section>
 
-<div id="toast"></div>
+<div id="toast" class="">预览仅包含设置页</div>
 
 <script>
 function defaultSettings(){
@@ -568,5 +783,6 @@ document.addEventListener('change', (e) => {
 $('#themeToggle').addEventListener('click', toggleTheme);
 renderAll();
 </script>
-</body>
-</html>
+
+
+</body></html>
