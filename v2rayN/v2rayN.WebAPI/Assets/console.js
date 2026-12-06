@@ -23,6 +23,7 @@ let invalidIds = new Set();
 let routingProfiles = [];
 let currentProfileCache = null;
 let proxyMode = 'rule';
+let proxyModeBusy = false;
 let lastRuleRoutingId = localStorage.getItem('v2nd_rule_routing') || '';
 const INVALID_KEY = 'v2nd_invalid_ids';
 try {
@@ -321,12 +322,13 @@ function findRuleRouting() {
 function renderModeButtons() {
   const global = findGlobalRouting();
   const rule = findRuleRouting();
-  const set = (btn, mode, enabled) => {
+  const set = (btn, mode, available) => {
     if (!btn) return;
-    btn.disabled = !enabled;
-    btn.classList.toggle('primary', proxyMode === mode && enabled);
-    btn.classList.toggle('ghost', !(proxyMode === mode && enabled));
-    btn.title = enabled ? '' : (mode === 'global' ? '未找到全局路由配置' : '未找到规则路由配置');
+    const active = proxyMode === mode;
+    btn.classList.toggle('primary', active);
+    btn.classList.toggle('ghost', !active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.title = available ? '' : (mode === 'global' ? '将自动创建全局路由配置' : '将自动创建规则路由配置');
   };
   set($('modeRuleBtn'), 'rule', !!rule);
   set($('modeGlobalBtn'), 'global', !!global);
@@ -355,24 +357,27 @@ async function loadRoutingModes() {
 }
 
 async function setProxyMode(mode) {
-  if (proxyMode === mode) return;
-  const target = mode === 'global' ? findGlobalRouting() : findRuleRouting();
-  if (!target) {
-    toast(mode === 'global' ? '未找到全局路由配置' : '未找到规则路由配置');
+  if (proxyModeBusy) return;
+  if (proxyMode === mode) {
+    toast(mode === 'global' ? '当前已是全局模式' : '当前已是规则模式');
     return;
   }
+  proxyModeBusy = true;
   try {
-    await api('/api/settings/routing-profiles/' + encodeURIComponent(target.id) + '/activate', { method: 'POST' });
-    proxyMode = mode;
-    if (mode === 'rule') {
-      lastRuleRoutingId = target.id;
-      try { localStorage.setItem('v2nd_rule_routing', target.id); } catch (e) { /* ignore */ }
+    let url = '/api/settings/proxy-mode/' + encodeURIComponent(mode);
+    if (mode === 'rule' && lastRuleRoutingId) {
+      url += '?routingId=' + encodeURIComponent(lastRuleRoutingId);
     }
-    renderModeButtons();
+    const res = await api(url, { method: 'POST' });
+    if (res && res.success === false) throw new Error(res.code || res.messageKey || '切换失败');
+    await loadRoutingModes();
     toast(mode === 'global' ? '已切换全局模式' : '已切换规则模式');
     setTimeout(() => loadStatus(), 300);
   } catch (e) {
     toast('切换失败：' + e.message);
+    await loadRoutingModes();
+  } finally {
+    proxyModeBusy = false;
   }
 }
 
@@ -470,11 +475,6 @@ async function loadStatus() {
     const running = !!s.coreRunning;
     $('coreDot').className = 'dot ' + (running ? 'on' : 'off');
     $('coreText').textContent = running ? ('运行中 · ' + (s.coreType || '')) : '已停止';
-    const dashBadge = $('dashCoreBadge');
-    if (dashBadge) {
-      dashBadge.textContent = running ? ('内核运行中 · ' + (s.coreType || '-')) : '内核已停止';
-      dashBadge.className = 'badge ' + (running ? 'ok' : 'warn');
-    }
     $('coreStartBtn').disabled = running;
     $('coreStopBtn').disabled = !running;
 

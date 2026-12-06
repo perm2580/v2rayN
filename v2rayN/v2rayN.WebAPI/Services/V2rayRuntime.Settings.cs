@@ -885,6 +885,73 @@ public sealed partial class V2rayRuntime
             ApiMessageKeys.CommonCompleted, new { routingId = id });
     }
 
+    /// <summary>
+    /// Switch the active routing between rule mode and global mode. Missing built-in
+    /// profiles are created from the embedded templates so the switch always has a target.
+    /// </summary>
+    public async Task<OperationView> SetProxyModeAsync(string mode, string? preferredRuleId = null)
+    {
+        var wantsGlobal = string.Equals(mode, "global", StringComparison.OrdinalIgnoreCase);
+        var wantsRule = string.Equals(mode, "rule", StringComparison.OrdinalIgnoreCase);
+        if (!wantsGlobal && !wantsRule)
+        {
+            return OperationView.Fail("proxy_mode_invalid", ApiMessageKeys.CommonInvalidInput);
+        }
+
+        await using var applyContext = await BeginCoreSettingsApplyAsync();
+        if (applyContext.Failure is { } applyFailure)
+        {
+            return applyFailure;
+        }
+
+        var result = await _mutations.RunAsync(async () =>
+        {
+            var items = await ConfigDbQuery.RoutingItems() ?? [];
+            var preferred = preferredRuleId.IsNullOrEmpty()
+                ? null
+                : items.FirstOrDefault(item => item.Id == preferredRuleId && !IsGlobalRoutingProfile(item));
+            var target = wantsGlobal
+                ? items.FirstOrDefault(IsGlobalRoutingProfile)
+                : preferred
+                    ?? items.FirstOrDefault(item => item.IsActive && !IsGlobalRoutingProfile(item))
+                    ?? items.FirstOrDefault(item => item.Enabled && !IsGlobalRoutingProfile(item))
+                    ?? items.FirstOrDefault(item => !IsGlobalRoutingProfile(item));
+
+            var created = false;
+            if (target is null)
+            {
+                target = new RoutingItem
+                {
+                    Remarks = wantsGlobal ? "V4-全局(Global)" : "V4-绕过大陆(Whitelist)",
+                    Url = string.Empty,
+                    Sort = (items.Count == 0 ? 0 : items.Max(item => item.Sort)) + 1,
+                };
+                var template = EmbedUtils.GetEmbedText(Global.CustomRoutingFileName + (wantsGlobal ? "global" : "white"));
+                if (await ConfigDbHandler.AddBatchRoutingRules(target, template) != 0)
+                {
+                    return (Result: -1, Changed: false);
+                }
+                created = true;
+            }
+
+            var changed = created || !target.IsActive;
+            return (Result: changed ? await ConfigDbHandler.SetDefaultRouting(target) : 0, Changed: changed);
+        });
+        if (result.Result != 0)
+        {
+            return OperationView.Fail("proxy_mode_apply_failed", ApiMessageKeys.RoutingSaveFailed);
+        }
+        return await CompleteCoreAffectingChangeAsync("proxy-mode", result.Changed, applyContext,
+            ApiMessageKeys.CommonCompleted, new { mode = wantsGlobal ? "global" : "rule" });
+    }
+
+    private static bool IsGlobalRoutingProfile(RoutingItem item)
+    {
+        var remarks = item.Remarks ?? string.Empty;
+        return remarks.Contains("全局", StringComparison.Ordinal)
+            || remarks.Contains("global", StringComparison.OrdinalIgnoreCase);
+    }
+
     public async Task<IReadOnlyList<RulesItem>> GetRoutingRulesAsync(string routingId)
     {
         var item = await ConfigDbQuery.GetRoutingItem(routingId);
