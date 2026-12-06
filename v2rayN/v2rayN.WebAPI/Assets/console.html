@@ -117,7 +117,8 @@ html[data-theme="dark"] .avatar{background:linear-gradient(145deg,#2b3b57,#23304
 #appView{display:flex;flex-direction:column;min-height:100vh}
 .shell{display:flex;flex:1;min-height:0;position:relative}
 aside{width:216px;flex:0 0 216px;background:var(--panel);border-right:1px solid var(--line);
-  padding:14px 10px;display:flex;flex-direction:column;gap:4px;transition:margin-left .22s ease}
+  padding:14px 10px;display:flex;flex-direction:column;gap:4px;transition:margin-left .22s ease;
+  position:sticky;top:62px;height:calc(100vh - 62px);align-self:flex-start;overflow-y:auto}
 body.nav-collapsed aside{margin-left:-216px}
 .nav-label{padding:12px 12px 6px;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--muted2)}
 aside a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--muted);
@@ -134,9 +135,12 @@ main{flex:1;min-width:0;padding:24px;max-width:1180px;width:100%;margin:0 auto}
 .page-head h1{margin:0;font-size:21px;letter-spacing:.2px}
 .page-head p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
 .head-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.title-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.title-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 
 /* ---------- dashboard cards ---------- */
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.stats.stats-3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;
   box-shadow:var(--shadow-sm);position:relative;overflow:hidden}
 .stat .stat-top{display:flex;align-items:center;gap:9px;margin-bottom:12px}
@@ -178,6 +182,13 @@ td.name-cell{white-space:normal;word-break:break-word;max-width:220px}
 td.url-cell{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 td.actions-cell{text-align:right}
 .cell-actions{display:inline-flex;gap:6px;flex-wrap:nowrap}
+#view-subscriptions th:nth-child(1),#view-subscriptions td.name-cell{width:26%;min-width:180px;max-width:340px}
+#view-subscriptions th:nth-child(2),#view-subscriptions td.url-cell{width:46%;max-width:430px}
+#view-subscriptions td.url-cell{white-space:normal;word-break:break-all;text-align:left;vertical-align:top;overflow:visible;text-overflow:clip}
+#view-subscriptions .time-cell{vertical-align:top}
+#view-subscriptions .time-cell .time-date,#view-subscriptions .time-cell .time-time{display:block;white-space:nowrap}
+#view-subscriptions .time-cell .time-time{font-size:11.5px;color:var(--muted2)}
+#view-subscriptions .time-label{display:none}
 .empty-state{padding:26px 6px;text-align:center;color:var(--muted2);font-size:13px}
 
 /* ---------- profiles ---------- */
@@ -199,9 +210,12 @@ td.actions-cell{text-align:right}
 .p-title{flex:1;min-width:0}
 .p-name{font-weight:650;font-size:14px;word-break:break-word}
 .p-addr{font-size:11.5px;color:var(--muted2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.p-proto{color:var(--accent);font-weight:650;margin-right:5px}
 .p-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto}
 .p-badges{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 .p-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.act-ico{padding:6px 9px;display:inline-flex;align-items:center;justify-content:center}
+.act-ico svg{width:16px;height:16px}
 .p-metrics{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}
 .p-metrics b{color:var(--text);font-weight:600}
 .p-metrics .m{display:flex;gap:6px;align-items:center;min-width:0}
@@ -210,9 +224,14 @@ td.actions-cell{text-align:right}
   background:var(--panel);border-radius:10px;margin-bottom:12px;font-size:12.5px}
 .progress .bar{flex:1;height:6px;background:var(--panel3);border-radius:3px;overflow:hidden;min-width:80px}
 .progress .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.invalid-card{grid-column:1/-1;margin-top:14px;border:1px dashed var(--line2);border-radius:14px;padding:12px;background:var(--panel2)}
+.invalid-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;color:var(--muted);margin:0 2px 10px}
+.invalid-card .plist{gap:10px}
 
 /* ---------- settings ---------- */
-.settings{columns:2;column-gap:14px}
+.settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.settings-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.settings .card{margin:0}
 .card{break-inside:avoid;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px 16px;margin:0 0 14px;box-shadow:var(--shadow-sm)}
 .card-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .card-head h2{margin:0;font-size:14px;font-weight:650}
@@ -305,15 +324,23 @@ a.link{color:var(--accent2);text-decoration:none}
 a.link:hover{text-decoration:underline}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--text);color:var(--panel);
   padding:11px 18px;border-radius:11px;z-index:99;max-width:90vw;box-shadow:var(--shadow);font-size:13px}
+.to-top{position:fixed;right:22px;bottom:22px;z-index:70;width:44px;height:44px;padding:0;border-radius:50%;
+  background:var(--panel);border:1px solid var(--line2);box-shadow:var(--shadow);color:var(--accent);
+  display:flex;align-items:center;justify-content:center}
+.to-top:hover{background:var(--accent-soft);color:var(--accent2)}
+.to-top svg{width:22px;height:22px}
 
 /* ---------- responsive ---------- */
 @media(max-width:1024px){
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .settings{columns:1}
+  .stats.stats-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .settings{grid-template-columns:1fr}
 }
 @media(max-width:820px){
   aside{position:fixed;top:62px;bottom:0;left:0;z-index:30;margin-left:0;transform:translateX(-100%);
-    transition:transform .22s ease;box-shadow:0 0 40px rgba(12,20,38,.24);width:238px;flex-basis:238px}
+    transition:transform .22s ease;box-shadow:0 0 40px rgba(12,20,38,.24);width:238px;flex-basis:238px;height:auto;overflow-y:auto}
   body.nav-open aside{transform:none}
   body.nav-open #overlay{display:block}
   main{padding:16px}
@@ -329,6 +356,27 @@ a.link:hover{text-decoration:underline}
   .p-side{align-items:flex-start;width:100%;flex-direction:row;justify-content:space-between}
   .p-actions{justify-content:flex-start}
   .fgrid{grid-template-columns:1fr}
+  .subbar{gap:8px}
+  .subbar #groupSelect{flex:1;min-width:0;width:auto}
+  .subbar #profileSort{flex:0 0 auto;width:auto;min-width:124px}
+  .subbar .searchbox{flex:0 0 100%;max-width:none;order:3}
+  #view-subscriptions .table-wrap{overflow:visible;margin:0}
+  #view-subscriptions table,#view-subscriptions thead,#view-subscriptions tbody,
+  #view-subscriptions tr,#view-subscriptions th,#view-subscriptions td{display:block;width:100%}
+  #view-subscriptions thead{display:none}
+  #view-subscriptions tbody tr{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px;margin-bottom:10px}
+  #view-subscriptions tbody tr:hover{background:var(--panel)}
+  #view-subscriptions td{border:0;padding:3px 0;white-space:normal;max-width:none;text-align:left}
+  #view-subscriptions td.name-cell,#view-subscriptions td.url-cell{width:100%;max-width:none;min-width:0}
+  #view-subscriptions td.name-cell{font-size:14px;font-weight:650;padding-bottom:2px}
+  #view-subscriptions td.url-cell{font-size:11.5px;color:var(--muted)}
+  #view-subscriptions td.time-cell{font-size:11.5px;color:var(--muted2);margin-top:4px}
+  #view-subscriptions .time-cell .time-date,#view-subscriptions .time-cell .time-time{display:inline;white-space:normal}
+  #view-subscriptions .time-cell .time-time{margin-left:6px}
+  #view-subscriptions .time-label{display:inline;margin-right:4px}
+  #view-subscriptions td.actions-cell{text-align:left;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+  #view-subscriptions .cell-actions{flex-wrap:wrap}
+  .to-top{right:14px;bottom:16px;width:42px;height:42px}
 }
 @media(max-width:420px){
   .brand-text strong{font-size:13.5px}
@@ -455,10 +503,12 @@ a.link:hover{text-decoration:underline}
             <button id="refreshBtn" class="ghost sm">刷新</button>
           </div>
         </div>
-        <div class="stats" id="statGrid"></div>
+        <div class="stats stats-3" id="statGrid"></div>
         <div class="panel">
-          <div class="panel-head"><h2>监听端口</h2><span class="sub" id="listenerCount"></span></div>
-          <div id="listeners" class="list"></div>
+          <div class="panel-head"><h2>运行信息</h2></div>
+          <div class="kv"><span class="k">Web 版本</span><span class="v mono" id="dashWeb">-</span></div>
+          <div class="kv"><span class="k">运行环境</span><span class="v mono" id="dashRuntime">-</span></div>
+          <div class="kv"><span class="k">当前内核</span><span class="v mono" id="dashCore">-</span></div>
         </div>
       </section>
 
@@ -474,7 +524,7 @@ a.link:hover{text-decoration:underline}
         <div class="panel">
           <div class="table-wrap">
             <table>
-              <thead><tr><th>名称</th><th>链接</th><th>自动更新</th><th>状态</th><th></th></tr></thead>
+              <thead><tr><th>名称</th><th>链接</th><th>上次更新</th><th></th></tr></thead>
               <tbody id="subBody"></tbody>
             </table>
           </div>
@@ -485,26 +535,37 @@ a.link:hover{text-decoration:underline}
       <!-- 节点配置 -->
       <section id="view-profiles" class="hidden">
         <div class="page-head">
-          <div><h1>节点配置</h1><p>选择、测延迟与测速（真实连接）</p></div>
+          <div>
+            <div class="title-row">
+              <h1>节点配置</h1>
+              <div class="title-actions">
+                <button id="testLatencyAll" class="ghost sm act-ico" title="测延迟" aria-label="测延迟">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 5 13h6l-1 9 9-12h-6l1-8Z"/></svg>
+                </button>
+                <button id="speedTestAll" class="primary sm act-ico" title="测速" aria-label="测速">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13.5 16 9"/><circle cx="12" cy="14" r="1.2"/></svg>
+                </button>
+                <button id="deleteInvalid" class="danger sm">删无效</button>
+              </div>
+            </div>
+            <p>选择、测延迟与测速（真实连接）</p>
+          </div>
           <div class="head-actions">
-            <button id="testLatencyAll" class="ghost">测延迟</button>
-            <button id="speedTestAll" class="primary">测速</button>
-            <button id="deleteInvalid" class="danger">删除无效</button>
             <button id="importProfilesBtn" class="ghost">导入</button>
             <button id="refreshProfilesBtn" class="ghost">刷新</button>
           </div>
         </div>
         <div class="subbar">
           <select id="groupSelect" class="ctl" title="切换订阅"></select>
-          <div class="searchbox">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-            <input id="profileSearch" placeholder="搜索名称或地址">
-          </div>
           <select id="profileSort" class="ctl" title="排序">
             <option value="default">默认顺序</option>
             <option value="delay">延迟优先</option>
             <option value="speed">下载速度优先</option>
           </select>
+          <div class="searchbox">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+            <input id="profileSearch" placeholder="搜索名称或地址">
+          </div>
         </div>
         <div class="statline" id="profileStats"></div>
         <div id="testProgress" class="progress hidden">
@@ -577,7 +638,7 @@ a.link:hover{text-decoration:underline}
 
       <!-- 关于 -->
       <section id="view-about" class="hidden">
-        <div class="page-head"><div><h1>关于</h1><p>项目来源与运行信息</p></div></div>
+        <div class="page-head"><div><h1>关于</h1><p>项目来源与数据备份</p></div></div>
         <div class="panel">
           <div class="about-hero">
             <span class="logo">V</span>
@@ -592,15 +653,29 @@ a.link:hover{text-decoration:underline}
             <div class="kv"><span class="k">上游仓库</span><span class="v"><a class="link" href="https://github.com/2dust/v2rayN" target="_blank" rel="noopener noreferrer">github.com/2dust/v2rayN</a></span></div>
             <div class="kv"><span class="k">源码版本</span><span class="v mono" id="aboutSource">-</span></div>
             <div class="kv"><span class="k">构建版本</span><span class="v mono" id="aboutBuild">-</span></div>
-            <div class="kv"><span class="k">Web 版本</span><span class="v mono" id="aboutWeb">-</span></div>
-            <div class="kv"><span class="k">运行环境</span><span class="v mono" id="aboutRuntime">-</span></div>
-            <div class="kv"><span class="k">当前内核</span><span class="v mono" id="aboutCore">-</span></div>
           </div>
           <p class="note">
             声明：本项目基于上游 2dust/v2rayN 源码构建，遵循 GPL-3.0 许可。
             容器化适配、端口默认值（HTTP 9777 / HTTPS 9888 / SOCKS5 9666）、
             版本号规则（源码版本-日期.序号）及 HTTPS 配置页面为本项目附加改动。
           </p>
+        </div>
+        <div class="panel" id="aboutWebdav">
+          <div class="panel-head"><h2>WebDAV 备份</h2><span class="sub">订阅、节点与设置</span></div>
+          <label class="setting"><span class="s-label">WebDAV 地址</span>
+            <input class="ctl" id="wdUrl" placeholder="https://dav.example.com/remote.php/dav/files/user"></label>
+          <div class="grid2">
+            <label class="setting"><span class="s-label">用户名</span><input class="ctl" id="wdUser"></label>
+            <label class="setting"><span class="s-label">密码</span><input class="ctl" id="wdPass" type="password" placeholder="已保存，留空不修改"></label>
+          </div>
+          <label class="setting"><span class="s-label">目录</span><input class="ctl" id="wdDir" placeholder="可选"></label>
+          <div class="btn-row">
+            <button class="sm primary" data-wd-action="backup">立即备份</button>
+            <button class="sm ghost" data-wd-action="restore">从备份恢复</button>
+            <button class="sm ghost" data-wd-action="check">测试连接</button>
+            <button class="sm ghost" data-wd-action="save">仅保存</button>
+          </div>
+          <p class="card-note">备份包含订阅、节点与设置；恢复前会提示覆盖。</p>
         </div>
       </section>
     </main>
@@ -622,7 +697,14 @@ a.link:hover{text-decoration:underline}
   </div>
 </div>
 
+<button id="toTopBtn" class="to-top hidden" type="button" aria-label="回到页面顶部" title="回到顶部">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 2.8c2.8 2.1 4.3 5 4.3 8.4 0 2.6-1 4.9-2.8 6.6H10.5A9.7 9.7 0 0 1 7.7 11.2c0-3.4 1.5-6.3 4.3-8.4Z"/>
+    <circle cx="12" cy="9.2" r="1.4"/>
+    <path d="M9.5 18.8 8 21M14.5 18.8 16 21"/>
+  </svg>
+</button>
 <div id="toast" class="toast hidden"></div>
-<script src="console.js?v=12" defer></script>
+<script src="console.js?v=14" defer></script>
 </body>
 </html>

@@ -19,6 +19,14 @@ let profileSortMode = 'default';
 let profileSearch = '';
 let testState = null;
 let httpsInfo = null;
+let invalidIds = new Set();
+const INVALID_KEY = 'v2nd_invalid_ids';
+try {
+  (JSON.parse(localStorage.getItem(INVALID_KEY) || '[]') || []).forEach((id) => invalidIds.add(String(id)));
+} catch (e) { /* ignore */ }
+function persistInvalidIds() {
+  try { localStorage.setItem(INVALID_KEY, JSON.stringify([...invalidIds])); } catch (e) { /* ignore */ }
+}
 
 const $ = (id) => document.getElementById(id);
 const isMobile = () => window.matchMedia('(max-width: 820px)').matches;
@@ -234,7 +242,7 @@ function switchView(name) {
   if (name === 'profiles') { loadGroups(); loadProfiles(); }
   if (name === 'settings') loadSettings();
   if (name === 'https') loadHttps();
-  if (name === 'about') loadAbout();
+  if (name === 'about') { loadAbout(); loadWebdav(); }
   if (name === 'logs') { loadLogs(); startLogsTimer(); } else { stopLogsTimer(); }
 }
 
@@ -353,11 +361,6 @@ async function loadStatus() {
         tone: running ? 'ok' : 'warn'
       }),
       statCard({
-        icon: 'sub', k: '订阅 / 节点',
-        v: (s.subscriptionCount || 0) + ' / ' + (s.profileCount || 0),
-        sub: '已添加的订阅与节点'
-      }),
-      statCard({
         icon: 'traffic', k: '上传 / 下载',
         v: '↑ ' + fmtBytes(traffic.proxyUp) + '  ↓ ' + fmtBytes(traffic.proxyDown),
         sub: '本次运行累计'
@@ -370,15 +373,12 @@ async function loadStatus() {
       })
     ].join('');
 
-    $('listenerCount').textContent = listeners.length ? listeners.length + ' 项' : '';
-    $('listeners').innerHTML = listeners.length
-      ? listeners.map((l) =>
-          '<div class="item"><span class="dot ' + (l.listening ? 'on' : 'off') + '"></span>' +
-          '<div class="main-col"><div class="name">' + escapeHtml(l.name || '监听器') +
-          '</div><div class="sub mono">' + escapeHtml(l.listenAddress || '') + ':' + escapeHtml(l.port || '') +
-          '</div></div><span class="badge ' + (l.listening ? 'ok' : '') + '">' +
-          (l.listening ? '监听中' : '未监听') + '</span></div>').join('')
-      : '<div class="empty-state">暂无监听信息</div>';
+    const dashWeb = $('dashWeb');
+    if (dashWeb) dashWeb.textContent = s.webVersion || '-';
+    const dashRuntime = $('dashRuntime');
+    if (dashRuntime) dashRuntime.textContent = s.runtime || '-';
+    const dashCore = $('dashCore');
+    if (dashCore) dashCore.textContent = (s.coreType || '-') + (running ? ' · 运行中' : ' · 已停止');
 
     $('sideVersion').textContent = s.webVersion || '—';
     renderNotices(s, listeners);
@@ -389,34 +389,41 @@ async function loadStatus() {
 
 /* ---------- 订阅 ---------- */
 
-function intervalLabel(min) {
-  const m = Number(min || 0);
-  if (!m) return '手动';
-  if (m < 60) return m + ' 分钟';
-  if (m % 60 === 0) return (m / 60) + ' 小时';
-  return Math.round(m / 60) + ' 小时';
+function formatUpdateTime(ts) {
+  const n = Number(ts || 0);
+  if (!n) return { date: '从未更新', time: '' };
+  const d = new Date(n * 1000);
+  if (isNaN(d.getTime())) return { date: '-', time: '' };
+  const p = (v) => String(v).padStart(2, '0');
+  return {
+    date: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()),
+    time: p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()),
+  };
 }
 
 async function loadSubscriptions() {
   const body = $('subBody');
   const empty = $('subEmpty');
   if (!body) return;
-  body.innerHTML = '<tr><td colspan="5" class="muted">加载中…</td></tr>';
+  body.innerHTML = '<tr><td colspan="4" class="muted">加载中…</td></tr>';
   try {
     const res = await api('/api/subscriptions');
     subsCache = res.data || [];
     empty.classList.toggle('hidden', subsCache.length > 0);
-    body.innerHTML = subsCache.map((s) =>
-      '<tr>' +
-      '<td class="name-cell">' + escapeHtml(s.remarks || s.id) + '</td>' +
-      '<td class="url-cell mono" title="' + escapeHtml(s.url) + '">' + escapeHtml(s.url) + '</td>' +
-      '<td>' + escapeHtml(intervalLabel(s.autoUpdateInterval)) + '</td>' +
-      '<td>' + (s.enabled ? '<span class="badge ok">启用</span>' : '<span class="badge warn">停用</span>') + '</td>' +
-      '<td class="actions-cell"><span class="cell-actions">' +
-      '<button class="sm ghost" data-sub-action="update" data-id="' + escapeHtml(s.id) + '">更新</button>' +
-      '<button class="sm" data-sub-action="edit" data-id="' + escapeHtml(s.id) + '">编辑</button>' +
-      '<button class="sm danger" data-sub-action="delete" data-id="' + escapeHtml(s.id) + '">删除</button>' +
-      '</span></td></tr>').join('');
+    body.innerHTML = subsCache.map((s) => {
+      const t = formatUpdateTime(s.updateTime);
+      return '<tr>' +
+        '<td class="name-cell">' + escapeHtml(s.remarks || s.id) + '</td>' +
+        '<td class="url-cell mono" title="' + escapeHtml(s.url) + '">' + escapeHtml(s.url) + '</td>' +
+        '<td class="time-cell"><span class="time-label">上次更新</span>' +
+          '<span class="time-date">' + escapeHtml(t.date) + '</span>' +
+          '<span class="time-time">' + escapeHtml(t.time) + '</span></td>' +
+        '<td class="actions-cell"><span class="cell-actions">' +
+        '<button class="sm ghost" data-sub-action="update" data-id="' + escapeHtml(s.id) + '">更新</button>' +
+        '<button class="sm" data-sub-action="edit" data-id="' + escapeHtml(s.id) + '">编辑</button>' +
+        '<button class="sm danger" data-sub-action="delete" data-id="' + escapeHtml(s.id) + '">删除</button>' +
+        '</span></td></tr>';
+    }).join('');
   } catch (e) {
     body.innerHTML = '';
     empty.classList.remove('hidden');
@@ -485,6 +492,7 @@ async function deleteSubscription(id) {
     toast('已删除');
     loadSubscriptions();
     loadGroups();
+    loadProfiles();
     loadStatus();
   } catch (e) {
     toast('删除失败：' + e.message);
@@ -551,6 +559,11 @@ async function loadProfiles() {
     profilesCache = res.data || [];
     profileSeqMap = new Map();
     profilesCache.forEach((p, i) => profileSeqMap.set(p.indexId, i + 1));
+    invalidIds.forEach((id) => {
+      const p = profilesCache.find((x) => x.indexId === id);
+      if (!p || p.delay >= 0) invalidIds.delete(id);
+    });
+    persistInvalidIds();
     empty.classList.toggle('hidden', profilesCache.length > 0);
     renderProfileStats();
     renderProfiles();
@@ -592,6 +605,45 @@ function renderProfileStats() {
   }
 }
 
+function profileCardHtml(p) {
+  const seq = String(profileSeqMap.get(p.indexId) || 0).padStart(3, '0');
+  const ip = formatIp(p.ipInfo);
+  const speed = speedText(p.speed);
+  const delay = delayText(p.delay);
+  const delayTone = p.delay < 0 ? 'err' : (p.delay > 0 ? 'ok' : '');
+  return '<article class="pcard' + (p.isCurrent ? ' current' : '') + '">' +
+    '<div class="p-top">' +
+      '<span class="p-seq">' + seq + '</span>' +
+      '<div class="p-title">' +
+        '<div class="p-name">' + escapeHtml(p.remarks || p.indexId) + '</div>' +
+        '<div class="p-addr"><span class="p-proto">' + escapeHtml(protocolLabel(p.protocol)) + '</span>' +
+          escapeHtml(p.address || '-') + ':' + escapeHtml(p.port || '') +
+          (p.subscriptionName ? ' · ' + escapeHtml(p.subscriptionName) : '') + '</div>' +
+      '</div>' +
+      '<div class="p-side">' +
+        '<div class="p-badges">' +
+          (p.isCurrent ? '<span class="badge ok">当前</span>' : '') +
+          '<span class="badge ' + delayTone + '">' + escapeHtml(delay) + '</span>' +
+        '</div>' +
+        '<div class="p-actions">' +
+          (p.isCurrent ? '' : '<button class="sm primary" data-prof-action="select" data-id="' + escapeHtml(p.indexId) + '">使用</button>') +
+          '<button class="sm ghost act-ico" data-prof-action="latency" data-id="' + escapeHtml(p.indexId) + '" title="测延迟" aria-label="测延迟">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 5 13h6l-1 9 9-12h-6l1-8Z"/></svg></button>' +
+          '<button class="sm ghost act-ico" data-prof-action="speed" data-id="' + escapeHtml(p.indexId) + '" title="测速" aria-label="测速">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13.5 16 9"/><circle cx="12" cy="14" r="1.2"/></svg></button>' +
+          '<button class="sm" data-prof-action="edit" data-id="' + escapeHtml(p.indexId) + '">编辑</button>' +
+          '<button class="sm danger" data-prof-action="delete" data-id="' + escapeHtml(p.indexId) + '">删除</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="p-metrics">' +
+      '<span class="m"><span class="k">出口 IP</span><b>' + escapeHtml(ip) + '</b></span>' +
+      '<span class="m"><span class="k">下载速度</span><b>' + escapeHtml(speed) + '</b></span>' +
+      '<span class="m"><span class="k">延迟</span><b>' + escapeHtml(delay) + '</b></span>' +
+    '</div>' +
+    '</article>';
+}
+
 function renderProfiles() {
   const list = $('profileList');
   if (!list) return;
@@ -600,41 +652,14 @@ function renderProfiles() {
     list.innerHTML = '<div class="empty-state">' + (profilesCache.length ? '没有匹配的节点' : '还没有节点，请先添加订阅或导入节点。') + '</div>';
     return;
   }
-  list.innerHTML = arr.map((p) => {
-    const seq = String(profileSeqMap.get(p.indexId) || 0).padStart(3, '0');
-    const ip = formatIp(p.ipInfo);
-    const speed = speedText(p.speed);
-    const delay = delayText(p.delay);
-    const delayTone = p.delay < 0 ? 'err' : (p.delay > 0 ? 'ok' : '');
-    return '<article class="pcard' + (p.isCurrent ? ' current' : '') + '">' +
-      '<div class="p-top">' +
-        '<span class="p-seq">' + seq + '</span>' +
-        '<div class="p-title">' +
-          '<div class="p-name">' + escapeHtml(p.remarks || p.indexId) + '</div>' +
-          '<div class="p-addr">' + escapeHtml(p.address || '-') + ':' + escapeHtml(p.port || '') +
-            ' · ' + escapeHtml(protocolLabel(p.protocol)) + (p.subscriptionName ? ' · ' + escapeHtml(p.subscriptionName) : '') + '</div>' +
-        '</div>' +
-        '<div class="p-side">' +
-          '<div class="p-badges">' +
-            (p.isCurrent ? '<span class="badge ok">当前</span>' : '') +
-            '<span class="badge ' + delayTone + '">' + escapeHtml(delay) + '</span>' +
-          '</div>' +
-          '<div class="p-actions">' +
-            (p.isCurrent ? '' : '<button class="sm primary" data-prof-action="select" data-id="' + escapeHtml(p.indexId) + '">使用</button>') +
-            '<button class="sm ghost" data-prof-action="latency" data-id="' + escapeHtml(p.indexId) + '">测延迟</button>' +
-            '<button class="sm ghost" data-prof-action="speed" data-id="' + escapeHtml(p.indexId) + '">测速</button>' +
-            '<button class="sm" data-prof-action="edit" data-id="' + escapeHtml(p.indexId) + '">编辑</button>' +
-            '<button class="sm danger" data-prof-action="delete" data-id="' + escapeHtml(p.indexId) + '">删除</button>' +
-          '</div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="p-metrics">' +
-        '<span class="m"><span class="k">出口 IP</span><b>' + escapeHtml(ip) + '</b></span>' +
-        '<span class="m"><span class="k">下载速度</span><b>' + escapeHtml(speed) + '</b></span>' +
-        '<span class="m"><span class="k">延迟</span><b>' + escapeHtml(delay) + '</b></span>' +
-      '</div>' +
-      '</article>';
-  }).join('');
+  const valid = arr.filter((p) => !invalidIds.has(p.indexId));
+  const invalid = arr.filter((p) => invalidIds.has(p.indexId));
+  let html = valid.map(profileCardHtml).join('');
+  if (invalid.length) {
+    html += '<div class="invalid-card"><div class="invalid-head">无效 <span class="badge warn">' + invalid.length + '</span></div>' +
+      '<div class="plist">' + invalid.map(profileCardHtml).join('') + '</div></div>';
+  }
+  list.innerHTML = html;
 }
 
 function openImportModal() {
@@ -687,7 +712,7 @@ async function testSpeed(id) {
 }
 
 async function runBatch(action) {
-  const ids = visibleProfiles().filter((p) => p.canTest !== false).map((p) => p.indexId);
+  const ids = visibleProfiles().filter((p) => p.canTest !== false && !invalidIds.has(p.indexId)).map((p) => p.indexId);
   if (!ids.length) { toast('当前没有可测试的节点'); return; }
   try {
     await api('/api/speedtests', { method: 'POST', body: { Action: action, ProfileIds: ids } });
@@ -859,19 +884,13 @@ async function deleteProfile(id) {
   }
 }
 
-async function deleteInvalidProfiles() {
-  if (!confirm('删除当前列表中延迟测试失败的节点（delay = -1）？')) return;
-  try {
-    const gid = $('groupSelect') ? $('groupSelect').value : '';
-    const q = gid ? ('?subscriptionId=' + encodeURIComponent(gid)) : '';
-    const r = await api('/api/profiles/invalid-test-results' + q, { method: 'DELETE' });
-    const removed = r && r.data && (r.data.removed || r.data.deleted);
-    toast('已删除无效节点' + (removed ? '（' + removed + '）' : ''));
-    loadProfiles();
-    loadStatus();
-  } catch (e) {
-    toast('删除失败：' + e.message);
-  }
+function moveInvalidProfiles() {
+  const failed = profilesCache.filter((p) => p.delay < 0 && !invalidIds.has(p.indexId));
+  if (!failed.length) { toast(invalidIds.size ? '无效节点已在分组中' : '当前没有无效节点'); return; }
+  failed.forEach((p) => invalidIds.add(p.indexId));
+  persistInvalidIds();
+  renderProfiles();
+  toast('已移至无效分组（' + failed.length + '）');
 }
 
 async function switchGroup(value) {
@@ -1078,7 +1097,8 @@ function renderSettings() {
   if (!grid || !settingsState) return;
   const S = settingsState;
   const o = S.options;
-  const cards = [];
+  const col1 = [];
+  const col2 = [];
 
   const secondPanel = S.inbound.second
     ? '<div class="sub-panel"><div class="grid2">' +
@@ -1088,18 +1108,20 @@ function renderSettings() {
       '<p class="card-note">端口固定为本地端口 + 1；用户名和密码都留空表示第二端口免认证，只填一项无法保存。</p></div>'
     : '';
 
-  cards.push(card('入站与本地端口', 'INBOUND',
+  col1.push(card('入站与本地端口', 'INBOUND',
     settingsField('inbound.localPort', '本地端口', 'number') +
     '<div class="switches">' +
       settingsSwitch('inbound.udp', 'UDP 转发') +
       settingsSwitch('inbound.sniff', '流量嗅探') +
       settingsSwitch('inbound.routeOnly', '仅路由（RouteOnly）') +
+    '</div>' +
+    '<div class="sub-label">目标覆盖</div>' + settingsChips('inbound.dest', o.destProtocols) +
+    '<div class="switches" style="margin-top:10px">' +
       settingsSwitch('inbound.second', '启用第二本地端口') +
     '</div>' + secondPanel +
-    '<div class="sub-label">目标覆盖</div>' + settingsChips('inbound.dest', o.destProtocols) +
     '<p class="card-note">局域网连接固定开启，不再提供关闭选项；修改本地端口后需重启内核生效。</p>'));
 
-  cards.push(card('测速与 IP 信息', 'SPEEDTEST',
+  col1.push(card('测速与 IP 信息', 'SPEEDTEST',
     '<div class="grid2">' +
       settingsSelect('speed.timeout', '测速超时', o.timeouts, null) +
       settingsSelect('speed.concurrency', '混合测速并发', o.mixedCounts, null) +
@@ -1112,7 +1134,7 @@ function renderSettings() {
     '</div>' +
     '<p class="card-note">延迟测试使用 realping（通过节点真实访问 Ping 地址），不使用快速 TCP。节点列表显示「(国家) 出口 IP」。</p>'));
 
-  cards.push(card('核心参数', 'CORE',
+  col1.push(card('核心参数', 'CORE',
     '<div class="grid2">' +
       settingsSelect('core.level', '日志等级', o.logLevels, null) +
       settingsSelect('core.fingerprint', '默认指纹', o.fingerprints, null) +
@@ -1143,7 +1165,7 @@ function renderSettings() {
     '</div>' +
     '<p class="card-note">部分参数仅对 Xray 或 sing-box 生效，切换内核后按实际支持情况应用。</p>'));
 
-  cards.push(card('路由与 DNS', 'ROUTING',
+  col2.push(card('路由与 DNS', 'ROUTING',
     '<div class="grid2">' +
       settingsSelect('routing.xray', 'Xray 域名策略', o.xrayStrategies, null) +
       settingsSelect('routing.sbox', 'sing-box 域名策略', o.sboxStrategies, null) +
@@ -1157,7 +1179,7 @@ function renderSettings() {
     if (coreTypeKind(m.coreType) === 'singbox') sampleSbox = m.coreType;
     else sampleXray = m.coreType;
   });
-  cards.push(card('内核类型映射', 'CORE MAP',
+  col2.push(card('内核类型映射', 'CORE MAP',
     '<div>' + S.coreTypes.map((m, i) =>
       '<div class="ct-row"><span class="ct-type">' + escapeHtml(protocolLabel(m.configType)) + '</span>' +
       '<select class="ctl" data-ct="' + i + '">' +
@@ -1166,7 +1188,7 @@ function renderSettings() {
       '</select></div>').join('') + '</div>' +
     '<p class="card-note">Hysteria2 / TUIC / WireGuard / MASQUE 建议使用 sing-box；本镜像只包含 Xray 与 sing-box 内核。</p>'));
 
-  cards.push(card('应用与更新', 'APP',
+  col2.push(card('应用与更新', 'APP',
     '<div class="switches">' +
       settingsSwitch('app.stats', '启用流量统计') +
       settingsSwitch('app.realtime', '显示实时速率') +
@@ -1184,28 +1206,8 @@ function renderSettings() {
     settingsField('app.templateUrl', '路由规则模板源 URL', 'text', '留空使用内置默认') +
     '<p class="card-note">源地址留空则使用内置默认值；自动更新在后台执行。</p>'));
 
-  cards.push(card('WebDAV 备份', 'BACKUP',
-    '<label class="setting"><span class="s-label">WebDAV 地址</span><input class="ctl" id="wdUrl" value="' + escapeHtml(webdavState ? webdavState.url || '' : '') + '" placeholder="https://dav.example.com/remote.php/dav/files/user"></label>' +
-    '<div class="grid2">' +
-      '<label class="setting"><span class="s-label">用户名</span><input class="ctl" id="wdUser" value="' + escapeHtml(webdavState ? webdavState.userName || '' : '') + '"></label>' +
-      '<label class="setting"><span class="s-label">密码</span><input class="ctl" id="wdPass" type="password" placeholder="' + (webdavState && webdavState.hasPassword ? '已保存，留空不修改' : '') + '"></label>' +
-    '</div>' +
-    '<label class="setting"><span class="s-label">目录</span><input class="ctl" id="wdDir" value="' + escapeHtml(webdavState ? webdavState.dirName || '' : '') + '" placeholder="可选"></label>' +
-    '<div class="btn-row">' +
-      '<button class="sm primary" data-wd-action="backup">立即备份</button>' +
-      '<button class="sm ghost" data-wd-action="restore">从备份恢复</button>' +
-      '<button class="sm ghost" data-wd-action="check">测试连接</button>' +
-      '<button class="sm ghost" data-wd-action="save">仅保存</button>' +
-    '</div>' +
-    '<p class="card-note">备份包含订阅、节点与设置；恢复前会提示覆盖。</p>'));
-
-  const httpsText = httpsInfo ? ('当前' + (httpsInfo.enabled ? '已启用' : '已关闭') + ' · ' + (httpsInfo.port || '9888') + ' 端口') : '在「HTTPS 设置」页维护';
-  cards.push(card('HTTPS 与访问', 'TLS',
-    '<div class="manage-row"><div><div class="m-name">HTTPS</div><div class="m-desc">' + httpsText + '</div></div>' +
-    '<button class="sm ghost" data-nav="https">前往设置</button></div>' +
-    '<p class="card-note">证书与端口在「HTTPS 设置」页维护，启用后容器会自动重启。</p>'));
-
-  grid.innerHTML = cards.join('');
+  grid.innerHTML = '<div class="settings-col">' + col1.join('') + '</div>' +
+    '<div class="settings-col">' + col2.join('') + '</div>';
 }
 
 async function loadWebdav() {
@@ -1215,7 +1217,10 @@ async function loadWebdav() {
     if ($('wdUrl')) $('wdUrl').value = webdavState.url || '';
     if ($('wdUser')) $('wdUser').value = webdavState.userName || '';
     if ($('wdDir')) $('wdDir').value = webdavState.dirName || '';
-    if ($('wdPass')) $('wdPass').value = '';
+    if ($('wdPass')) {
+      $('wdPass').value = '';
+      $('wdPass').placeholder = webdavState && webdavState.hasPassword ? '已保存，留空不修改' : '';
+    }
   } catch (e) { /* 非关键 */ }
 }
 
@@ -1447,16 +1452,7 @@ async function loadAbout() {
     const a = await api('/api/about');
     $('aboutSource').textContent = a.sourceVersion || '-';
     $('aboutBuild').textContent = a.buildVersion || '-';
-    const s = lastStatus || {};
-    $('aboutWeb').textContent = s.webVersion || '-';
-    $('aboutRuntime').textContent = s.runtime || '-';
-    $('aboutCore').textContent = (s.coreType || '-') + (s.coreRunning ? ' · 运行中' : ' · 已停止');
-  } catch (e) {
-    const s = lastStatus || {};
-    $('aboutWeb').textContent = s.webVersion || '-';
-    $('aboutRuntime').textContent = s.runtime || '-';
-    $('aboutCore').textContent = (s.coreType || '-') + (s.coreRunning ? ' · 运行中' : ' · 已停止');
-  }
+  } catch (e) { /* 非关键 */ }
 }
 
 /* ---------- 事件绑定 ---------- */
@@ -1470,6 +1466,13 @@ document.addEventListener('DOMContentLoaded', () => {
   applyTheme(localStorage.getItem(THEME_KEY) || 'light');
   on('themeBtn', 'click', toggleTheme);
   on('alertClose', 'click', hideAlert);
+  on('toTopBtn', 'click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  const updateToTop = () => {
+    const btn = $('toTopBtn');
+    if (btn) btn.classList.toggle('hidden', window.scrollY < 320);
+  };
+  window.addEventListener('scroll', updateToTop, { passive: true });
+  updateToTop();
 
   if (!isMobile() && localStorage.getItem(NAV_KEY) === '1') {
     document.body.classList.add('nav-collapsed');
@@ -1546,7 +1549,7 @@ document.addEventListener('DOMContentLoaded', () => {
   on('importProfilesBtn', 'click', openImportModal);
   on('testLatencyAll', 'click', () => runBatch('Realping'));
   on('speedTestAll', 'click', () => runBatch('Speedtest'));
-  on('deleteInvalid', 'click', deleteInvalidProfiles);
+  on('deleteInvalid', 'click', moveInvalidProfiles);
   on('stopTestBtn', 'click', stopTest);
   on('profileList', 'click', (e) => {
     const btn = e.target.closest('button[data-prof-action]');
@@ -1622,6 +1625,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (e.target.closest('[data-nav="https"]')) switchView('https');
     });
   }
+
+  on('aboutWebdav', 'click', (e) => {
+    const wd = e.target.closest('[data-wd-action]');
+    if (wd) webdavAction(wd.dataset.wdAction);
+  });
 
   /* 日志 */
   on('refreshLogsBtn', 'click', loadLogs);
