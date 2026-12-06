@@ -513,8 +513,8 @@ select.ctl{appearance:none;background-image:linear-gradient(45deg,transparent 50
 <script>
 function defaultSettings(){
   return {
-    inbound: { port:9666, second:false, udp:true, sniff:true, routeOnly:false, lan:false, newPortLan:false,
-               dest:['http','tls'], user:'', pass:'' },
+    inbound: { port:9666, second:false, udp:true, sniff:true, routeOnly:false,
+               dest:['http','tls'] },
     speed: { timeout:'10', concurrency:'4',
              testUrl:'https://speed.cloudflare.com/__down?bytes=10000000',
              pingUrl:'https://www.gstatic.com/generate_204',
@@ -557,11 +557,34 @@ const V = {
   geoIntervals: [['1','每天'],['3','每 3 天'],['7','每 7 天'],['0','关闭']],
   certs: [['windows','windows'],['linux','linux'],['macos','macos'],['none','不使用']],
   xrayStrategies: [['AsIs','AsIs'],['IPIfNonMatch','IPIfNonMatch'],['IPOnDemand','IPOnDemand']],
-  sboxStrategies: [['prefer_ipv4','prefer_ipv4'],['prefer_ipv6','prefer_ipv6'],['ipv4_only','ipv4_only'],['ipv6_only','ipv6_only']]
+  sboxStrategies: [['prefer_ipv4','prefer_ipv4'],['prefer_ipv6','prefer_ipv6'],['ipv4_only','ipv4_only'],['ipv6_only','ipv6_only']],
+  testUrls: [
+    ['https://cachefly.cachefly.net/50mb.test','CacheFly 50MB'],
+    ['https://cachefly.cachefly.net/100mb.test','CacheFly 100MB'],
+    ['https://cachefly.cachefly.net/10mb.test','CacheFly 10MB'],
+    ['https://speed.cloudflare.com/__down?bytes=10000000','Cloudflare 10MB'],
+    ['https://speed.cloudflare.com/__down?bytes=50000000','Cloudflare 50MB'],
+    ['https://speed.cloudflare.com/__down?bytes=99999999','Cloudflare 100MB']
+  ],
+  pingUrls: [
+    ['https://www.gstatic.com/generate_204','gstatic 204'],
+    ['https://www.google.com/generate_204','Google 204'],
+    ['https://www.youtube.com/generate_204','YouTube 204'],
+    ['https://www.apple.com/library/test/success.html','Apple success'],
+    ['http://www.msftconnecttest.com/connecttest.txt','Microsoft connect']
+  ]
 };
 
 function field(k, label, type, ph){
   return `<label class="setting"><span class="s-label">${label}</span><input class="ctl" data-k="${k}" type="${type || 'text'}" value="${esc(get(S,k))}" placeholder="${ph || ''}"></label>`;
+}
+let comboSeq = 0;
+function comboField(k, label, opts, ph){
+  const id = 'dl' + (++comboSeq);
+  return `<label class="setting"><span class="s-label">${label}</span>
+    <input class="ctl" data-k="${k}" list="${id}" value="${esc(get(S,k))}" placeholder="${ph || '选择预设或手动输入'}">
+    <datalist id="${id}">${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</datalist>
+  </label>`;
 }
 function selectField(k, label, opts){
   const cur = String(get(S,k));
@@ -582,25 +605,22 @@ function cardsHtml(){
   const cards = [];
 
   cards.push(card('入站与本地端口', 'INBOUND', `
-    <div class="grid2">${field('inbound.port','本地端口','number')}${field('inbound.user','用户名','text','可留空')}</div>
+    ${field('inbound.port','本地端口','number')}
     <div class="switches">
       ${switchRow('inbound.second','启用第二本地端口')}
       ${switchRow('inbound.udp','UDP 转发')}
       ${switchRow('inbound.sniff','流量嗅探')}
       ${switchRow('inbound.routeOnly','仅路由（RouteOnly）')}
-      ${switchRow('inbound.lan','允许局域网连接')}
-      ${switchRow('inbound.newPortLan','局域网使用新端口')}
     </div>
     <div class="sub-label">目标覆盖</div>
     ${chips('inbound.dest', ['http','tls','quic','stun'])}
-    ${field('inbound.pass','密码','password','可留空')}
-    <p class="card-note">修改本地端口后需重启内核生效；Web 控制台端口不受此处影响。</p>`));
+    <p class="card-note">局域网连接固定开启，不再提供关闭选项；修改本地端口后需重启内核生效。</p>`));
 
   cards.push(card('测速与 IP 信息', 'SPEEDTEST', `
     <div class="grid2">${selectField('speed.timeout','测速超时',V.timeouts)}${selectField('speed.concurrency','混合测速并发',V.mixed)}</div>
-    ${field('speed.testUrl','测速地址（下载）')}
-    <div class="grid2">${field('speed.pingUrl','Ping 测试地址')}${selectField('speed.ipApi','IP 信息 API',V.ipApis)}</div>
-    <div class="grid2">${selectField('speed.udpTarget','UDP 测试目标',V.udpTargets)}</div>
+    ${comboField('speed.testUrl','测速地址（下载）',V.testUrls)}
+    ${comboField('speed.pingUrl','Ping 测试地址',V.pingUrls)}
+    <div class="grid2">${selectField('speed.ipApi','IP 信息 API',V.ipApis)}${selectField('speed.udpTarget','UDP 测试目标',V.udpTargets)}</div>
     <p class="card-note">节点列表显示「(国家) 出口 IP」，城市等信息忽略；测速时通过节点实际访问该 API。</p>`));
 
   cards.push(card('核心参数', 'CORE', `
