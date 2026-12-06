@@ -152,13 +152,6 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             }
 
             var profile = profileMap.GetValueOrDefault(it.IndexId, it);
-            var coreType = AppManager.Instance.GetCoreType(profile, it.ConfigType);
-            if (coreType is not (ECoreType.Xray or ECoreType.sing_box))
-            {
-                // Web/Docker builds only ship Xray and sing-box. sing-box supports every
-                // protocol that Xray does plus TUIC/Naive, so it is a safe test core.
-                coreType = ECoreType.sing_box;
-            }
             lstSelected.Add(new ServerTestItem()
             {
                 IndexId = it.IndexId,
@@ -167,7 +160,7 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
                 ConfigType = it.ConfigType,
                 QueueNum = i,
                 Profile = profile,
-                CoreType = coreType,
+                CoreType = AppManager.Instance.GetCoreType(profile, it.ConfigType),
             });
         }
 

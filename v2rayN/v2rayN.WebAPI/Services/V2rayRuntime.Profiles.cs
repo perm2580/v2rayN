@@ -491,7 +491,8 @@ public sealed partial class V2rayRuntime
         }
 
         if (action != ESpeedActionType.Tcping
-            && profiles.Any(item => item.IsComplex()))
+            && profiles.Where(item => !item.ConfigType.IsComplexType())
+                .Any(item => AppManager.Instance.GetCoreType(item, item.ConfigType) is not (ECoreType.Xray or ECoreType.sing_box)))
         {
             return OperationView.Fail("speedtest_core_unsupported", ApiMessageKeys.SpeedTestUnsupportedCore);
         }
