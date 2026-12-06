@@ -391,7 +391,7 @@ function renderDashboardStats(s) {
   const current = profilesCache.find((p) => p.indexId === s.currentProfileId) ||
     profilesCache.find((p) => p.isCurrent) ||
     (currentProfileCache && currentProfileCache.indexId === s.currentProfileId ? currentProfileCache : null);
-  const exitIp = current ? formatIp(current.ipInfo) : '—';
+  const exitIp = current ? formatIpWithCountry(current.ipInfo) : '—';
   grid.innerHTML = [
     statCard({
       icon: 'node', k: '当前节点',
@@ -630,10 +630,44 @@ function delayText(d) {
   return '未测';
 }
 
+const REGION_NAMES = (() => {
+  try { return new Intl.DisplayNames(['zh-CN'], { type: 'region' }); } catch (e) { return null; }
+})();
+
+function parseIpInfo(raw) {
+  let s = String(raw == null ? '' : raw).trim();
+  // 去掉后端拼接的国旗 emoji（或纯国家代码）前缀，只保留 “(国家/城市) 返回信息”
+  s = s.replace(/^(?:[\u{1F1E6}-\u{1F1FF}]{2}|[A-Za-z]{2})\s*(?=\()/u, '');
+  const m = /^\(([^)]*)\)\s*(.*)$/.exec(s);
+  return m ? { token: m[1].trim(), rest: m[2].trim() } : { token: '', rest: s };
+}
+
+function regionLabel(code) {
+  const c = String(code || '').toUpperCase();
+  if (!/^[A-Z]{2}$/.test(c)) return '';
+  if (c === 'HK') return '香港';
+  if (c === 'MO') return '澳门';
+  try {
+    if (REGION_NAMES) return REGION_NAMES.of(c) || c;
+  } catch (e) { /* ignore */ }
+  return c;
+}
+
+// 节点卡片：只显示返回信息（出口 IP），不带国家标注
 function formatIp(ip) {
-  if (!ip) return '—';
-  const m = /^([A-Za-z]{2})\s+(.+)$/.exec(ip);
-  return m ? m[2] : ip;
+  const { rest } = parseIpInfo(ip);
+  return rest || '—';
+}
+
+// 仪表盘：中文国家名 + (原始代码) + 返回信息；无法识别国家时显示空白 + (原始内容) + 返回信息
+function formatIpWithCountry(ip) {
+  const { token, rest } = parseIpInfo(ip);
+  if (!rest) return '—';
+  if (/^[A-Za-z]{2}$/.test(token)) {
+    const code = token.toUpperCase();
+    return regionLabel(code) + '(' + code + ') ' + rest;
+  }
+  return token ? '(' + token + ') ' + rest : rest;
 }
 
 function speedText(v) {
@@ -1248,7 +1282,7 @@ function renderSettings() {
       settingsSelect('speed.ipApi', 'IP 信息 API', o.ipApis, null) +
       settingsSelect('speed.udpTarget', 'UDP 测试目标', o.udpTargets, null) +
     '</div>' +
-    '<p class="card-note">延迟测试使用 realping（通过节点真实访问 Ping 地址），不使用快速 TCP。节点列表显示「(国家) 出口 IP」。</p>'));
+    '<p class="card-note">延迟测试使用 realping（通过节点真实访问 Ping 地址），不使用快速 TCP。节点列表显示出口 IP，仪表盘显示「国家名(代码) 出口 IP」。</p>'));
 
   col1.push(card('核心参数', 'CORE',
     '<div class="grid2">' +
