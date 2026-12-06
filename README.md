@@ -64,13 +64,13 @@
 ### 快速启动
 
 ```bash
-docker run -d --name v2rayn \
+docker run -d --name v2raynd \
   -p 9777:9777 \
   -p 9888:9888 \
   -p 9666:9666 \
   -p 9666:9666/udp \
   -v ./data:/data \
-  v2rayND:latest
+  v2raynd:latest
 ```
 
 ### docker-compose.yml（推荐）
@@ -78,7 +78,7 @@ docker run -d --name v2rayn \
 ```yaml
 services:
   v2rayn:
-    image: v2rayND:latest
+    image: v2raynd:latest
     container_name: v2rayn
     restart: unless-stopped
     ports:
@@ -115,7 +115,7 @@ services:
 
 ```bash
 # 让容器生成一份（不推荐，浏览器会警告）
-docker run -d -p 9777:9777 -p 9888:9888 -v ./data:/data v2rayND:latest
+docker run -d -p 9777:9777 -p 9888:9888 -v ./data:/data v2raynd:latest
 
 # 挂载自己的证书（推荐，生产环境）
 docker run -d \
@@ -123,7 +123,7 @@ docker run -d \
   -p 9666:9666 -p 9666:9666/udp \
   -v ./data:/data \
   -v /path/to/letsencrypt:/certs \
-  v2rayND:latest
+  v2raynd:latest
 # /path/to/letsencrypt 目录下需要包含 cert.pem 和 key.pem
 ```
 
@@ -149,15 +149,15 @@ docker run -d -e V2RAYN_WEB_API_KEY=YourSecretKey888 -p 9777:9777 ...
 
 ```bash
 # 本地构建（需要 Docker）
-docker build -t v2rayND:local \
+docker build -t v2raynd:local \
   -f v2rayN/v2rayN.WebAPI/Containerfile \
   --build-arg SOURCE_VERSION=8.0.3 \
   --build-arg BUILD_VERSION=8.0.3-20261205.1 \
   .
 
 # 推送
-docker tag v2rayn-webapi:local your-dockerhub-username/v2rayND:latest
-docker push your-dockerhub-username/v2rayND:latest
+docker tag v2rayn-webapi:local your-dockerhub-username/v2raynd:latest
+docker push your-dockerhub-username/v2raynd:latest
 ```
 
 ### GitHub Actions 配置
