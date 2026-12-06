@@ -12,6 +12,7 @@
   --text:#1b2333;--muted:#4f5b73;--muted2:#626d84;
   --accent:#2f6bff;--accent2:#1d4ed8;--accent-soft:#eaf1ff;
   --ok:#16a34a;--ok-soft:#e8f7ee;--warn:#d97706;--warn-soft:#fdf3e3;--err:#dc2626;--err-soft:#fdecec;
+  --yellow:#a16207;--yellow-soft:#fef9c3;--orange:#c2410c;--orange-soft:#ffedd5;
   --radius:16px;--shadow:0 10px 30px rgba(24,39,75,.07);--shadow-sm:0 1px 2px rgba(24,39,75,.05);
   --topbar:rgba(255,255,255,.86);--titlebar-h:62px;
 }
@@ -21,6 +22,7 @@ html[data-theme="dark"]{
   --text:#e8eef8;--muted:#b8c3d4;--muted2:#9aa6b9;
   --accent:#4f8cff;--accent2:#8fb4ff;--accent-soft:#1b2740;
   --ok:#37d399;--ok-soft:#163426;--warn:#f3b33d;--warn-soft:#3a3020;--err:#ff6161;--err-soft:#3a2226;
+  --yellow:#facc15;--yellow-soft:rgba(250,204,21,.16);--orange:#fb923c;--orange-soft:rgba(251,146,60,.16);
   --shadow:0 14px 36px rgba(0,0,0,.4);--shadow-sm:0 1px 2px rgba(0,0,0,.3);
   --topbar:rgba(14,17,23,.86);
 }
@@ -174,6 +176,8 @@ main{flex:1;min-width:0;padding:24px;max-width:1180px;width:100%;margin:0 auto}
 .badge.ok{background:var(--ok-soft);color:var(--ok)}
 .badge.warn{background:var(--warn-soft);color:var(--warn)}
 .badge.err{background:var(--err-soft);color:var(--err)}
+.badge.yellow{background:var(--yellow-soft);color:var(--yellow)}
+.badge.orange{background:var(--orange-soft);color:var(--orange)}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:13px}
 .kv:last-child{border-bottom:0}
 .kv .k{color:var(--muted)}
@@ -722,6 +726,6 @@ a.link:hover{text-decoration:underline}
   </svg>
 </button>
 <div id="toast" class="toast hidden"></div>
-<script src="console.js?v=16" defer></script>
+<script src="console.js?v=17" defer></script>
 </body>
 </html>

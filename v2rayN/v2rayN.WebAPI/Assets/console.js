@@ -762,7 +762,7 @@ function profileCardHtml(p) {
   const ip = formatIp(p.ipInfo);
   const speed = speedText(p.speed);
   const delay = delayText(p.delay);
-  const delayTone = p.delay < 0 ? 'err' : (p.delay > 0 ? 'ok' : '');
+  const delayTone = p.delay < 0 ? 'err' : (p.delay > 1200 ? 'orange' : (p.delay > 600 ? 'yellow' : (p.delay > 0 ? 'ok' : '')));
   return '<article class="pcard' + (p.isCurrent ? ' current' : '') + '">' +
     '<div class="p-top">' +
       '<span class="p-seq">' + seq + '</span>' +
