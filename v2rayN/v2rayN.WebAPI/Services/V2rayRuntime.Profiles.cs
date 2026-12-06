@@ -7,6 +7,31 @@ namespace v2rayN.WebAPI.Services;
 
 public sealed partial class V2rayRuntime
 {
+    private async Task AssignMissingProfileSortsAsync()
+    {
+        var profiles = await ConfigDbQuery.ProfileItems(string.Empty) ?? [];
+        if (profiles.Count == 0)
+        {
+            return;
+        }
+
+        var next = ProfileExManager.Instance.GetMaxSort();
+        var changed = false;
+        foreach (var profile in profiles)
+        {
+            if (ProfileExManager.Instance.GetSort(profile.IndexId) > 0)
+            {
+                continue;
+            }
+            ProfileExManager.Instance.SetSort(profile.IndexId, ++next);
+            changed = true;
+        }
+        if (changed)
+        {
+            await ProfileExManager.Instance.SaveTo();
+        }
+    }
+
     public async Task<IReadOnlyList<ProfileGroupView>> GetProfileGroupsAsync()
     {
         var subscriptions = await ConfigDbQuery.SubItems() ?? [];
@@ -74,6 +99,7 @@ public sealed partial class V2rayRuntime
 
         _events.Publish("profiles-changed", new { subscriptionId = groupId });
         AddLog("profile", $"Imported {count} profile(s).");
+        await AssignMissingProfileSortsAsync();
         return OperationView.Ok(ApiMessageKeys.ProfileImported, new { imported = count });
     }
 
@@ -193,6 +219,10 @@ public sealed partial class V2rayRuntime
         }
 
         _events.Publish("profiles-changed", new { subscriptionId = Config.SubIndexId });
+        if (isNew)
+        {
+            await AssignMissingProfileSortsAsync();
+        }
         return OperationView.Ok(ApiMessageKeys.ProfileSaved, new { profileId = profile.IndexId, coreRestarted = false });
     }
 
@@ -461,8 +491,7 @@ public sealed partial class V2rayRuntime
         }
 
         if (action != ESpeedActionType.Tcping
-            && profiles.Where(item => !item.ConfigType.IsComplexType())
-                .Any(item => AppManager.Instance.GetCoreType(item, item.ConfigType) is not (ECoreType.Xray or ECoreType.sing_box)))
+            && profiles.Any(item => item.IsComplex()))
         {
             return OperationView.Fail("speedtest_core_unsupported", ApiMessageKeys.SpeedTestUnsupportedCore);
         }

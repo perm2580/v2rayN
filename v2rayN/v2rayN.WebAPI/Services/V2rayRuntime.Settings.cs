@@ -20,6 +20,7 @@ public sealed partial class V2rayRuntime
         EConfigType.Hysteria2,
         EConfigType.WireGuard,
         EConfigType.MASQUE,
+        EConfigType.TUIC,
     ];
 
     public Task<WebSettingsView> GetSettingsAsync()
@@ -36,7 +37,9 @@ public sealed partial class V2rayRuntime
                 inbound.AllowLANConn,
                 inbound.NewPort4LAN,
                 inbound.User,
-                inbound.Pass),
+                inbound.Pass,
+                inbound.SecondLocalPortUserName,
+                inbound.SecondLocalPortPassword),
             new CoreSettingsView(
                 Config.CoreBasicItem.LogEnabled,
                 Config.CoreBasicItem.Loglevel,
@@ -193,6 +196,11 @@ public sealed partial class V2rayRuntime
         {
             return OperationView.Fail("inbound_port_invalid", ApiMessageKeys.SettingsInvalidPort);
         }
+        if (inbound.SecondLocalPortEnabled
+            && !IsSecondLocalPortAuthValid(inbound.SecondLocalPortUser, inbound.SecondLocalPortPass))
+        {
+            return OperationView.Fail("inbound_second_auth_invalid", ApiMessageKeys.CommonInvalidInput);
+        }
         if (!ValidateCoreSettingsInput(core))
         {
             return OperationView.Fail("core_setting_invalid", ApiMessageKeys.SettingsInvalidCoreValue);
@@ -306,6 +314,11 @@ public sealed partial class V2rayRuntime
         if (!AreDestOverrideProtocolsValid(input.DestOverride))
         {
             return OperationView.Fail("inbound_dest_override_invalid", ApiMessageKeys.CommonInvalidInput);
+        }
+        if (input.SecondLocalPortEnabled
+            && !IsSecondLocalPortAuthValid(input.SecondLocalPortUser, input.SecondLocalPortPass))
+        {
+            return OperationView.Fail("inbound_second_auth_invalid", ApiMessageKeys.CommonInvalidInput);
         }
 
         await using var applyContext = await BeginCoreSettingsApplyAsync();
@@ -421,6 +434,88 @@ public sealed partial class V2rayRuntime
 
         _events.Publish("settings-changed", new { section = "application", restartRequired = false });
         return OperationView.Ok(ApiMessageKeys.CommonSaved);
+    }
+
+    public async Task<OperationView> ResetSettingsAsync()
+    {
+        var inbound = Config.Inbound[0];
+        var logLevel = Global.LogLevels.Contains("warning", StringComparer.OrdinalIgnoreCase)
+            ? "warning"
+            : Global.LogLevels.First();
+        var coreTypes = WebEditableCoreTypes
+            .Select(configType => new CoreTypeMapping(
+                configType,
+                configType is EConfigType.Hysteria2 or EConfigType.TUIC or EConfigType.WireGuard or EConfigType.MASQUE
+                    ? ECoreType.sing_box
+                    : ECoreType.Xray))
+            .ToArray();
+        var input = new SettingsApplyInput(
+            new InboundSettingsInput(
+                inbound.LocalPort,
+                inbound.SecondLocalPortEnabled,
+                true,
+                true,
+                ["http", "tls"],
+                false,
+                true,
+                inbound.NewPort4LAN,
+                inbound.User,
+                inbound.Pass,
+                inbound.SecondLocalPortUserName,
+                inbound.SecondLocalPortPassword),
+            new CoreSettingsInput(
+                true,
+                logLevel,
+                Global.Fingerprints.First(),
+                Global.UserAgent.First(),
+                null,
+                null,
+                8,
+                4,
+                "reject",
+                "h2mux",
+                true,
+                true,
+                100,
+                100,
+                false,
+                false,
+                null,
+                [],
+                [],
+                null),
+            new AppSettingsInput(
+                Config.GuiItem.EnableStatistics,
+                Config.GuiItem.DisplayRealTimeSpeed,
+                false,
+                7,
+                Config.GuiItem.RootCertProvider,
+                null,
+                null,
+                null,
+                null),
+            new SpeedTestSettingsInput(
+                10,
+                Global.SpeedTestUrls.First(),
+                Global.SpeedPingTestUrls.First(),
+                4,
+                Global.IPAPIUrls.First(),
+                Global.UdpTestTargets.First()),
+            coreTypes,
+            Global.DomainStrategies.First(),
+            Global.DomainStrategies4Sbox.First());
+
+        var result = await ApplySettingsAsync(input);
+        if (!result.Success)
+        {
+            return result;
+        }
+
+        return OperationView.Ok(ApiMessageKeys.CommonSaved, new
+        {
+            reset = new[] { "inbound.udp", "inbound.sniffing", "inbound.routeOnly", "inbound.destOverride", "core", "speedtest", "application", "routing", "coreTypes" },
+            kept = new[] { "inbound.localPort", "inbound.lan", "inbound.secondLocalPort", "statistics", "webdav", "https", "certProvider", "subscriptions", "profiles", "routingRules", "dnsProfiles" },
+        });
     }
 
     public async Task<OperationView> UpdateSpeedTestSettingsAsync(SpeedTestSettingsInput input)
@@ -1394,6 +1489,8 @@ public sealed partial class V2rayRuntime
         target.NewPort4LAN = input.AllowLANConn && input.NewPort4LAN;
         target.User = input.User?.Trim() ?? string.Empty;
         target.Pass = input.Pass?.Trim() ?? string.Empty;
+        target.SecondLocalPortUserName = input.SecondLocalPortUser?.Trim() ?? string.Empty;
+        target.SecondLocalPortPassword = input.SecondLocalPortPass?.Trim() ?? string.Empty;
     }
 
     internal static string[] NormalizeDestOverride(bool willEnableSniffing, IEnumerable<string>? destOverride)
@@ -1444,6 +1541,9 @@ public sealed partial class V2rayRuntime
     internal static bool AreDestOverrideProtocolsValid(IEnumerable<string>? protocols) =>
         protocols is null || protocols.All(Global.destOverrideProtocols.Contains);
 
+    internal static bool IsSecondLocalPortAuthValid(string? user, string? pass) =>
+        string.IsNullOrEmpty(user) == string.IsNullOrEmpty(pass);
+
     internal static bool IsRootCertProviderValid(string? provider) =>
         string.IsNullOrEmpty(provider) || Global.RootCertProviders.Contains(provider);
 
@@ -1475,6 +1575,8 @@ public sealed partial class V2rayRuntime
             User = item.User ?? string.Empty,
             Pass = item.Pass ?? string.Empty,
             item.SecondLocalPortEnabled,
+            SecondLocalPortUserName = item.SecondLocalPortUserName ?? string.Empty,
+            SecondLocalPortPassword = item.SecondLocalPortPassword ?? string.Empty,
         }),
         CoreBasic = new
         {

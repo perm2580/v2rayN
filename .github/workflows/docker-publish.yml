@@ -2,7 +2,7 @@ name: Docker Build & Push
 
 on:
   push:
-    branches: [main, master]
+    branches: [docker-web]
     paths:
       - 'v2rayN/v2rayN.WebAPI/Containerfile'
       - 'v2rayN/v2rayN.WebAPI/entrypoint.sh'

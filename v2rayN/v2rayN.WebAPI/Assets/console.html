@@ -41,7 +41,7 @@ button.sm{padding:6px 11px;font-size:12px;border-radius:8px}
 button:disabled{opacity:.5;cursor:not-allowed}
 input,textarea,select{width:100%;background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:11px 13px;outline:none;transition:.16s}
 input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-textarea{min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;resize:vertical}
+textarea{min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;resize:vertical}
 .hidden{display:none!important}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
 .muted{color:var(--muted)}
@@ -102,7 +102,6 @@ html[data-theme="dark"] .avatar{background:linear-gradient(145deg,#2b3b57,#23304
   border-radius:8px;font-size:13px;color:var(--text)}
 .menu-panel button:hover{background:var(--panel2)}
 .notice{display:flex;gap:9px;padding:9px 10px;border-radius:9px;font-size:12.5px;color:var(--muted)}
-.notice:hover{background:var(--panel2)}
 .notice::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok);margin-top:6px;flex:0 0 auto}
 .notice.warn::before{background:var(--warn)}
 .notice.err::before{background:var(--err)}
@@ -134,10 +133,10 @@ main{flex:1;min-width:0;padding:24px;max-width:1180px;width:100%;margin:0 auto}
 .page-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:18px;flex-wrap:wrap}
 .page-head h1{margin:0;font-size:21px;letter-spacing:.2px}
 .page-head p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
-.head-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.head-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 
-/* ---------- cards ---------- */
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+/* ---------- dashboard cards ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;
   box-shadow:var(--shadow-sm);position:relative;overflow:hidden}
 .stat .stat-top{display:flex;align-items:center;gap:9px;margin-bottom:12px}
@@ -149,7 +148,6 @@ main{flex:1;min-width:0;padding:24px;max-width:1180px;width:100%;margin:0 auto}
 .stat .stat-k{font-size:12px;color:var(--muted)}
 .stat .stat-v{font-size:20px;font-weight:680;word-break:break-word;line-height:1.3}
 .stat .stat-sub{margin-top:4px;font-size:11.5px;color:var(--muted2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cols{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;
   margin-bottom:16px;box-shadow:var(--shadow-sm)}
 .panel-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
@@ -164,12 +162,11 @@ main{flex:1;min-width:0;padding:24px;max-width:1180px;width:100%;margin:0 auto}
 .badge{font-size:11px;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent2);white-space:nowrap}
 .badge.ok{background:var(--ok-soft);color:var(--ok)}
 .badge.warn{background:var(--warn-soft);color:var(--warn)}
+.badge.err{background:var(--err-soft);color:var(--err)}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:13px}
 .kv:last-child{border-bottom:0}
 .kv .k{color:var(--muted)}
 .kv .v{text-align:right;word-break:break-all;max-width:65%}
-.actions-stack{display:flex;flex-direction:column;gap:8px}
-.actions-stack button{width:100%;justify-content:center;text-align:center}
 .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -180,9 +177,88 @@ tbody tr:hover{background:var(--panel2)}
 td.name-cell{white-space:normal;word-break:break-word;max-width:220px}
 td.url-cell{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 td.actions-cell{text-align:right}
-td.actions-cell button{margin-left:6px}
 .cell-actions{display:inline-flex;gap:6px;flex-wrap:nowrap}
 .empty-state{padding:26px 6px;text-align:center;color:var(--muted2);font-size:13px}
+
+/* ---------- profiles ---------- */
+.subbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.subbar select{width:auto;min-width:180px;height:36px;padding:0 30px 0 12px}
+.searchbox{position:relative;flex:1;min-width:180px;max-width:360px}
+.searchbox input{height:36px;padding-left:34px}
+.searchbox svg{position:absolute;left:11px;top:9.5px;width:17px;height:17px;color:var(--muted2)}
+.statline{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:12px}
+.statline b{color:var(--text)}
+.statline .bad{color:var(--err)}
+.plist{display:flex;flex-direction:column;gap:10px}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 15px;box-shadow:var(--shadow-sm);transition:.15s}
+.pcard:hover{border-color:var(--line2);box-shadow:0 6px 18px rgba(24,39,75,.07)}
+.pcard.current{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.p-top{display:flex;align-items:flex-start;gap:11px}
+.p-seq{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--muted2);background:var(--panel2);
+  border:1px solid var(--line);border-radius:6px;padding:2px 6px;margin-top:2px;flex:0 0 auto}
+.p-title{flex:1;min-width:0}
+.p-name{font-weight:650;font-size:14px;word-break:break-word}
+.p-addr{font-size:11.5px;color:var(--muted2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.p-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto}
+.p-badges{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.p-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.p-metrics{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}
+.p-metrics b{color:var(--text);font-weight:600}
+.p-metrics .m{display:flex;gap:6px;align-items:center;min-width:0}
+.p-metrics .k{font-size:10.5px;color:var(--muted2);text-transform:uppercase;letter-spacing:.4px}
+.progress{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);
+  background:var(--panel);border-radius:10px;margin-bottom:12px;font-size:12.5px}
+.progress .bar{flex:1;height:6px;background:var(--panel3);border-radius:3px;overflow:hidden;min-width:80px}
+.progress .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+
+/* ---------- settings ---------- */
+.settings{columns:2;column-gap:14px}
+.card{break-inside:avoid;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px 16px;margin:0 0 14px;box-shadow:var(--shadow-sm)}
+.card-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.card-head h2{margin:0;font-size:14px;font-weight:650}
+.card-badge{margin-left:auto;font-size:10px;color:var(--muted2);background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.setting{display:flex;flex-direction:column;gap:5px;min-width:0;margin-bottom:9px}
+.s-label{font-size:11.5px;color:var(--muted);font-weight:500}
+.ctl{width:100%;height:34px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:0 10px;font-size:12.5px;outline:none;transition:.15s}
+.ctl:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+select.ctl{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted2) 50%),linear-gradient(135deg,var(--muted2) 50%,transparent 50%);background-position:calc(100% - 13px) 14px,calc(100% - 8px) 14px;background-size:5px 5px;background-repeat:no-repeat;padding-right:26px}
+.switches{margin:2px 0 4px}
+.switch-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.switch-row:last-child{border-bottom:0}
+.sw-text{flex:1;min-width:0}
+.sw-label{font-size:12.5px}
+.sw-hint{font-size:10.5px;color:var(--muted2);margin-top:1px}
+.switch{position:relative;display:inline-block;width:24px;height:24px;flex:none}
+.switch input{opacity:0;width:0;height:0;position:absolute}
+.switch i{position:absolute;inset:0;background:var(--panel3);border:1px solid var(--line2);border-radius:6px;transition:.15s;cursor:pointer}
+.switch i::before,.switch i::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:2px;background:var(--muted2);border-radius:2px;transition:.15s}
+.switch i::before{transform:translate(-50%,-50%) rotate(45deg)}
+.switch i::after{transform:translate(-50%,-50%) rotate(-45deg)}
+.switch input:checked + i{background:var(--accent);border-color:var(--accent)}
+.switch input:checked + i::before{width:5px;height:10px;background:transparent;border-right:2px solid #fff;border-bottom:2px solid #fff;border-radius:0;transform:translate(-50%,-58%) rotate(45deg)}
+.switch input:checked + i::after{display:none}
+.switch input:focus-visible + i{box-shadow:0 0 0 3px var(--accent-soft)}
+.sub-label{font-size:11.5px;color:var(--muted);margin:10px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--panel2);border:1px solid var(--line2);color:var(--muted);font-size:11px;padding:4px 9px;border-radius:6px}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.card-note{margin:10px 0 0;font-size:10.5px;color:var(--muted2);line-height:1.65}
+.sub-panel{margin:8px 0 2px;padding:10px;border:1px dashed var(--line2);border-radius:9px;background:var(--panel2)}
+.manage-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.manage-row:last-of-type{border-bottom:0}
+.manage-row .m-name{font-size:12.5px}
+.manage-row .m-desc{font-size:10.5px;color:var(--muted2)}
+.manage-row button{margin-left:auto}
+.ct-row{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.ct-row:last-child{border-bottom:0}
+.ct-type{flex:1;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+.ct-row select{width:118px;height:30px}
+.btn-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+.dirty-badge{display:none;align-items:center;gap:6px;font-size:11px;color:var(--warn);background:var(--warn-soft);border:1px solid var(--warn);border-radius:999px;padding:4px 9px}
+.dirty-badge.on{display:inline-flex}
+.dirty-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--warn)}
+.foot-note{margin:4px 2px 0;font-size:11px;color:var(--muted2);line-height:1.7}
 
 /* ---------- logs ---------- */
 .log-list{max-height:62vh;overflow:auto;background:var(--panel2);border-radius:11px;padding:12px;
@@ -198,11 +274,23 @@ td.actions-cell button{margin-left:6px}
   background:rgba(12,20,38,.44);backdrop-filter:blur(2px)}
 .modal-card{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--line2);border-radius:18px;
   box-shadow:var(--shadow);overflow:hidden;max-height:90vh;display:flex;flex-direction:column}
+.modal-card.wide{max-width:840px}
 .modal-head{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
 .modal-head h3{margin:0;font-size:15px;flex:1}
 .modal-body{padding:18px;overflow:auto}
 .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 18px;border-top:1px solid var(--line)}
 .modal-body .field:last-child{margin-bottom:0}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fgrid .full{grid-column:1/-1}
+.f{display:flex;flex-direction:column;gap:5px;min-width:0}
+.f>span{font-size:11.5px;color:var(--muted);font-weight:500}
+.f input,.f select{height:36px;padding:0 10px;font-size:12.5px}
+.f textarea{min-height:110px;font-size:11.5px}
+.more{width:100%;display:flex;align-items:center;justify-content:center;gap:7px;margin:12px 0 0;padding:8px;
+  border:1px dashed var(--line2);background:var(--panel2);color:var(--muted);font-size:12px;border-radius:9px}
+.advanced{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.warnbox{display:flex;align-items:flex-start;gap:9px;background:var(--warn-soft);border:1px solid var(--warn);
+  border-radius:10px;padding:9px 11px;margin-bottom:12px;font-size:11.5px;color:var(--muted);line-height:1.55}
 
 .about-hero{display:flex;gap:16px;align-items:center}
 .about-hero .logo{width:58px;height:58px;border-radius:17px;background:linear-gradient(145deg,var(--accent),#4c8dff);
@@ -221,6 +309,7 @@ a.link:hover{text-decoration:underline}
 /* ---------- responsive ---------- */
 @media(max-width:1024px){
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .settings{columns:1}
 }
 @media(max-width:820px){
   aside{position:fixed;top:62px;bottom:0;left:0;z-index:30;margin-left:0;transform:translateX(-100%);
@@ -233,10 +322,13 @@ a.link:hover{text-decoration:underline}
   .stat{padding:13px}
   .stat .stat-v{font-size:17px}
   .stat .stat-ico{width:31px;height:31px}
-  .cols{grid-template-columns:1fr}
   .page-head h1{font-size:19px}
   .brand-text small{display:none}
   .menu-panel{width:214px}
+  .p-top{flex-wrap:wrap}
+  .p-side{align-items:flex-start;width:100%;flex-direction:row;justify-content:space-between}
+  .p-actions{justify-content:flex-start}
+  .fgrid{grid-template-columns:1fr}
 }
 @media(max-width:420px){
   .brand-text strong{font-size:13.5px}
@@ -301,6 +393,7 @@ a.link:hover{text-decoration:underline}
         <button id="avatarBtn" class="avatar" aria-label="账户菜单">管</button>
         <div class="menu-panel" id="userPanel">
           <div class="menu-user"><strong>管理员</strong><span>本地账户 · 会话登录</span></div>
+          <button data-action="settings">设置</button>
           <button data-action="about">关于本项目</button>
           <button data-action="logout">退出登录</button>
         </div>
@@ -334,6 +427,10 @@ a.link:hover{text-decoration:underline}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>
         日志
       </a>
+      <a data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+        设置
+      </a>
       <a data-view="https">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
         HTTPS 设置
@@ -350,35 +447,18 @@ a.link:hover{text-decoration:underline}
       <!-- 仪表盘 -->
       <section id="view-dashboard">
         <div class="page-head">
-          <div><h1>仪表盘</h1><p>内核运行状态与代理概览</p></div>
+          <div><div class="row" style="gap:9px;align-items:center"><h1>仪表盘</h1><span id="dashCoreBadge" class="badge">内核已停止</span></div><p>内核运行状态与代理概览</p></div>
           <div class="head-actions">
-            <button id="dashUpdateSubs" class="ghost">更新全部订阅</button>
-            <button id="dashImport" class="ghost">导入节点</button>
-            <button id="refreshBtn" class="ghost">刷新</button>
+            <button id="coreStartBtn" class="ghost sm">启动内核</button>
+            <button id="coreStopBtn" class="ghost sm">停止内核</button>
+            <button id="coreRestartBtn" class="ghost sm">重启内核</button>
+            <button id="refreshBtn" class="ghost sm">刷新</button>
           </div>
         </div>
         <div class="stats" id="statGrid"></div>
-        <div class="cols">
-          <div class="panel">
-            <div class="panel-head"><h2>监听端口</h2><span class="sub" id="listenerCount"></span></div>
-            <div id="listeners" class="list"></div>
-          </div>
-          <div>
-            <div class="panel">
-              <div class="panel-head"><h2>快捷操作</h2></div>
-              <div class="actions-stack">
-                <button id="startCore" class="primary">启动内核</button>
-                <button id="stopCore" class="danger">停止内核</button>
-                <button id="restartCore" class="ghost">重启内核</button>
-              </div>
-            </div>
-            <div class="panel">
-              <div class="panel-head"><h2>运行信息</h2></div>
-              <div class="kv"><span class="k">内核类型</span><span class="v mono" id="infoCoreType">-</span></div>
-              <div class="kv"><span class="k">Web 版本</span><span class="v mono" id="infoVersion">-</span></div>
-              <div class="kv"><span class="k">运行环境</span><span class="v mono" id="infoRuntime">-</span></div>
-            </div>
-          </div>
+        <div class="panel">
+          <div class="panel-head"><h2>监听端口</h2><span class="sub" id="listenerCount"></span></div>
+          <div id="listeners" class="list"></div>
         </div>
       </section>
 
@@ -405,21 +485,49 @@ a.link:hover{text-decoration:underline}
       <!-- 节点配置 -->
       <section id="view-profiles" class="hidden">
         <div class="page-head">
-          <div><h1>节点配置</h1><p>选择、测速与管理代理节点</p></div>
+          <div><h1>节点配置</h1><p>选择、测延迟与测速（真实连接）</p></div>
           <div class="head-actions">
-            <button id="importProfilesBtn" class="primary">导入节点</button>
+            <button id="testLatencyAll" class="ghost">测延迟</button>
+            <button id="speedTestAll" class="primary">测速</button>
+            <button id="deleteInvalid" class="danger">删除无效</button>
+            <button id="importProfilesBtn" class="ghost">导入</button>
             <button id="refreshProfilesBtn" class="ghost">刷新</button>
           </div>
         </div>
-        <div class="panel">
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>名称</th><th>协议</th><th>地址</th><th>端口</th><th>订阅</th><th>延迟</th><th>状态</th><th></th></tr></thead>
-              <tbody id="profileBody"></tbody>
-            </table>
+        <div class="subbar">
+          <select id="groupSelect" class="ctl" title="切换订阅"></select>
+          <div class="searchbox">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+            <input id="profileSearch" placeholder="搜索名称或地址">
           </div>
-          <div id="profileEmpty" class="empty-state hidden">还没有节点。请先在「订阅」中添加订阅并更新，或使用「导入节点」粘贴分享链接。</div>
+          <select id="profileSort" class="ctl" title="排序">
+            <option value="default">默认顺序</option>
+            <option value="delay">延迟优先</option>
+            <option value="speed">下载速度优先</option>
+          </select>
         </div>
+        <div class="statline" id="profileStats"></div>
+        <div id="testProgress" class="progress hidden">
+          <span id="testProgressText">测速中…</span>
+          <span class="bar"><i id="testProgressBar"></i></span>
+          <button id="stopTestBtn" class="sm danger">停止</button>
+        </div>
+        <div id="profileEmpty" class="empty-state hidden">还没有节点。请先在「订阅」中添加订阅并更新，或使用「导入」粘贴分享链接。</div>
+        <div id="profileList" class="plist"></div>
+      </section>
+
+      <!-- 设置 -->
+      <section id="view-settings" class="hidden">
+        <div class="page-head">
+          <div><h1>设置</h1><p>入站、测速、核心与应用参数</p></div>
+          <div class="head-actions">
+            <span id="settingsDirty" class="dirty-badge">有未保存修改</span>
+            <button id="resetSettings" class="danger">恢复默认</button>
+            <button id="saveSettings" class="primary">保存并应用</button>
+          </div>
+        </div>
+        <div id="settingsGrid" class="settings"></div>
+        <p class="foot-note">局域网连接固定开启。本地端口、第二端口及认证、订阅与节点、路由规则、DNS 配置、WebDAV 与 HTTPS 设置不会被「恢复默认」清除。</p>
       </section>
 
       <!-- 日志 -->
@@ -469,7 +577,7 @@ a.link:hover{text-decoration:underline}
 
       <!-- 关于 -->
       <section id="view-about" class="hidden">
-        <div class="page-head"><div><h1>关于</h1><p>项目来源与构建信息</p></div></div>
+        <div class="page-head"><div><h1>关于</h1><p>项目来源与运行信息</p></div></div>
         <div class="panel">
           <div class="about-hero">
             <span class="logo">V</span>
@@ -484,7 +592,9 @@ a.link:hover{text-decoration:underline}
             <div class="kv"><span class="k">上游仓库</span><span class="v"><a class="link" href="https://github.com/2dust/v2rayN" target="_blank" rel="noopener noreferrer">github.com/2dust/v2rayN</a></span></div>
             <div class="kv"><span class="k">源码版本</span><span class="v mono" id="aboutSource">-</span></div>
             <div class="kv"><span class="k">构建版本</span><span class="v mono" id="aboutBuild">-</span></div>
+            <div class="kv"><span class="k">Web 版本</span><span class="v mono" id="aboutWeb">-</span></div>
             <div class="kv"><span class="k">运行环境</span><span class="v mono" id="aboutRuntime">-</span></div>
+            <div class="kv"><span class="k">当前内核</span><span class="v mono" id="aboutCore">-</span></div>
           </div>
           <p class="note">
             声明：本项目基于上游 2dust/v2rayN 源码构建，遵循 GPL-3.0 许可。
@@ -499,7 +609,7 @@ a.link:hover{text-decoration:underline}
 
 <!-- 通用弹窗 -->
 <div id="modal" class="modal hidden">
-  <div class="modal-card">
+  <div class="modal-card" id="modalCard">
     <div class="modal-head">
       <h3 id="modalTitle">标题</h3>
       <button id="modalClose" class="icon-btn" aria-label="关闭">×</button>
@@ -513,6 +623,6 @@ a.link:hover{text-decoration:underline}
 </div>
 
 <div id="toast" class="toast hidden"></div>
-<script src="console.js?v=11" defer></script>
+<script src="console.js?v=12" defer></script>
 </body>
 </html>

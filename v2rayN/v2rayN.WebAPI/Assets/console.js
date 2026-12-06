@@ -9,7 +9,16 @@ let setupInfo = { setupRequired: false, setupAllowedFromThisRequest: false, envi
 let lastStatus = null;
 let subsCache = [];
 let profilesCache = [];
+let groupsCache = [];
 let logsTimer = null;
+let settingsState = null;
+let settingsDirty = false;
+let webdavState = null;
+let profileSeqMap = new Map();
+let profileSortMode = 'default';
+let profileSearch = '';
+let testState = null;
+let httpsInfo = null;
 
 const $ = (id) => document.getElementById(id);
 const isMobile = () => window.matchMedia('(max-width: 820px)').matches;
@@ -87,10 +96,24 @@ async function api(path, options) {
     showLogin();
     throw new Error('登录已失效，请重新登录');
   }
-  if (!res.ok) {
-    throw new Error(errText(data, res));
-  }
+  if (!res.ok) throw new Error(errText(data, res));
   return data;
+}
+
+function pick(obj) {
+  for (let i = 1; i < arguments.length; i++) {
+    const key = arguments[i];
+    if (obj && obj[key] !== undefined && obj[key] !== null) return obj[key];
+  }
+  return undefined;
+}
+function num(v) {
+  const n = Number(v);
+  return isFinite(n) ? n : 0;
+}
+function clampInt(v, def) {
+  const n = parseInt(v, 10);
+  return isFinite(n) ? n : def;
 }
 
 /* ---------- 登录 / 初始化 ---------- */
@@ -119,9 +142,8 @@ async function detectSetup() {
   $('confirmWrap').classList.toggle('hidden', !needSetup);
   $('loginTitle').textContent = needSetup ? '初始化管理密码' : 'v2rayND 控制台';
   if (needSetup && !setupInfo.setupAllowedFromThisRequest) {
-    $('loginHint').textContent = '当前访问来源不允许在网页内初始化密码';
+    $('loginHint').textContent = '当前访问来源不允许在网页内初始化密码，请在容器环境变量设置 V2RAYN_WEB_API_KEY 后重启（本镜像默认 123456）。';
     $('loginBtn').textContent = '设置并登录';
-    $('loginHint').textContent += '。请在容器环境变量设置 V2RAYN_WEB_API_KEY 后重启（本镜像默认 123456）。';
   } else if (needSetup) {
     $('loginHint').textContent = '首次使用，请设置管理密码（至少 6 位）';
     $('loginBtn').textContent = '设置并登录';
@@ -182,17 +204,18 @@ async function doLogout() {
   token = '';
   localStorage.removeItem(TOKEN_KEY);
   stopLogsTimer();
+  endTest(false);
   showLogin();
 }
 
 /* ---------- 视图切换 ---------- */
 
-const VIEWS = ['dashboard', 'subscriptions', 'profiles', 'logs', 'https', 'about'];
+const VIEWS = ['dashboard', 'subscriptions', 'profiles', 'logs', 'settings', 'https', 'about'];
 
 async function enterApp() {
   $('loginView').classList.add('hidden');
   $('appView').classList.remove('hidden');
-  await Promise.all([loadStatus(), loadSubscriptions(), loadProfiles(), loadHttps()]);
+  await Promise.all([loadStatus(), loadSubscriptions(), loadGroups(), loadGroupsAndProfiles(), loadSettings(), loadHttps()]);
 }
 
 function switchView(name) {
@@ -208,7 +231,8 @@ function switchView(name) {
   window.scrollTo(0, 0);
   if (name === 'dashboard') loadStatus();
   if (name === 'subscriptions') loadSubscriptions();
-  if (name === 'profiles') loadProfiles();
+  if (name === 'profiles') { loadGroups(); loadProfiles(); }
+  if (name === 'settings') loadSettings();
   if (name === 'https') loadHttps();
   if (name === 'about') loadAbout();
   if (name === 'logs') { loadLogs(); startLogsTimer(); } else { stopLogsTimer(); }
@@ -230,11 +254,12 @@ function closeMenus() {
 
 let modalHandler = null;
 
-function openModal(title, bodyHtml, okText, handler) {
+function openModal(title, bodyHtml, okText, handler, wide) {
   $('modalTitle').textContent = title;
   $('modalBody').innerHTML = bodyHtml;
   $('modalOk').textContent = okText || '确定';
   $('modalOk').disabled = false;
+  $('modalCard').classList.toggle('wide', !!wide);
   modalHandler = handler;
   $('modal').classList.remove('hidden');
 }
@@ -242,6 +267,7 @@ function openModal(title, bodyHtml, okText, handler) {
 function closeModal() {
   $('modal').classList.add('hidden');
   $('modalBody').innerHTML = '';
+  $('modalCard').classList.remove('wide');
   modalHandler = null;
 }
 
@@ -261,12 +287,10 @@ async function submitModal() {
 /* ---------- 仪表盘 ---------- */
 
 const STAT_ICONS = {
-  core: '<circle cx="12" cy="12" r="3.4"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.2 5.2l2.8 2.8M16 16l2.8 2.8M18.8 5.2L16 8M8 16l-2.8 2.8"/>',
   node: '<circle cx="12" cy="12" r="2.8"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',
-  port: '<rect x="3.5" y="8.5" width="17" height="7" rx="2"/><path d="M8 15.5v4M16 15.5v4"/>',
   sub: '<rect x="4" y="4" width="16" height="5" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/>',
-  up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
-  down: '<path d="M12 5v14M6 13l6 6 6-6"/>'
+  traffic: '<path d="M8 7l4-4 4 4M12 3v10M16 17l-4 4-4-4M12 21V11"/>',
+  port: '<rect x="3.5" y="8.5" width="17" height="7" rx="2"/><path d="M8 15.5v4M16 15.5v4"/>'
 };
 
 function statCard(o) {
@@ -284,7 +308,8 @@ function fmtBytes(n) {
   if (n < 1024) return n + ' B';
   if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
   if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
-  return (n / 1073741824).toFixed(2) + ' GB';
+  if (n < 1099511627776) return (n / 1073741824).toFixed(2) + ' GB';
+  return (n / 1099511627776).toFixed(2) + ' TB';
 }
 
 function renderNotices(s, listeners) {
@@ -295,9 +320,10 @@ function renderNotices(s, listeners) {
   (listeners || []).forEach((l) => {
     if (!l.listening) notices.push({ tone: 'err', text: (l.name || '监听器') + ' 未监听 ' + (l.listenAddress || '') + ':' + (l.port || '') });
   });
-  $('bellDot').classList.toggle('hidden', notices.every((n) => n.tone === 'ok'));
-  $('bellList').innerHTML = notices.map((n) =>
-    '<div class="notice ' + n.tone + '">' + escapeHtml(n.text) + '</div>').join('');
+  $('bellDot').classList.toggle('hidden', notices.length === 0);
+  $('bellList').innerHTML = notices.length
+    ? notices.map((n) => '<div class="notice ' + (n.tone === 'ok' ? '' : n.tone) + '">' + escapeHtml(n.text) + '</div>').join('')
+    : '<div class="notice">暂无通知</div>';
 }
 
 async function loadStatus() {
@@ -308,19 +334,42 @@ async function loadStatus() {
     const running = !!s.coreRunning;
     $('coreDot').className = 'dot ' + (running ? 'on' : 'off');
     $('coreText').textContent = running ? ('运行中 · ' + (s.coreType || '')) : '已停止';
+    const dashBadge = $('dashCoreBadge');
+    if (dashBadge) {
+      dashBadge.textContent = running ? ('内核运行中 · ' + (s.coreType || '-')) : '内核已停止';
+      dashBadge.className = 'badge ' + (running ? 'ok' : 'warn');
+    }
+    $('coreStartBtn').disabled = running;
+    $('coreStopBtn').disabled = !running;
 
     const traffic = s.traffic || {};
-    const proxyPort = s.runningProxyPort || s.configuredProxyPort || '-';
+    const listeners = s.listeners || [];
+    const mainListener = listeners.find((l) => l.name === 'local') || listeners[0];
     $('statGrid').innerHTML = [
-      statCard({ icon: 'core', k: '内核状态', v: running ? '运行中' : '已停止', tone: running ? 'ok' : 'warn', sub: running ? (s.coreType || '') : '点击下方按钮启动' }),
-      statCard({ icon: 'node', k: '当前节点', v: s.currentProfileName || '未选择', sub: s.coreType ? '内核 ' + s.coreType : '请选择节点' }),
-      statCard({ icon: 'port', k: '代理端口', v: proxyPort, sub: 'SOCKS / HTTP 代理' }),
-      statCard({ icon: 'sub', k: '订阅 / 节点', v: (s.subscriptionCount || 0) + ' / ' + (s.profileCount || 0), sub: '已添加的订阅与节点' }),
-      statCard({ icon: 'up', k: '上传流量', v: fmtBytes(traffic.proxyUp), sub: '本次运行累计' }),
-      statCard({ icon: 'down', k: '下载流量', v: fmtBytes(traffic.proxyDown), sub: '本次运行累计' }),
+      statCard({
+        icon: 'node', k: '当前节点',
+        v: s.currentProfileName || '未选择',
+        sub: running ? ('内核 ' + (s.coreType || '-') + ' · 运行中') : '内核已停止',
+        tone: running ? 'ok' : 'warn'
+      }),
+      statCard({
+        icon: 'sub', k: '订阅 / 节点',
+        v: (s.subscriptionCount || 0) + ' / ' + (s.profileCount || 0),
+        sub: '已添加的订阅与节点'
+      }),
+      statCard({
+        icon: 'traffic', k: '上传 / 下载',
+        v: '↑ ' + fmtBytes(traffic.proxyUp) + '  ↓ ' + fmtBytes(traffic.proxyDown),
+        sub: '本次运行累计'
+      }),
+      statCard({
+        icon: 'port', k: '监听端口',
+        v: String(listeners.length || 0) + (listeners.length ? ' 个' : ''),
+        sub: mainListener ? ((mainListener.listenAddress || '') + ':' + (mainListener.port || '')) : '暂无监听信息',
+        tone: listeners.some((l) => l.listening) ? 'ok' : 'warn'
+      })
     ].join('');
 
-    const listeners = s.listeners || [];
     $('listenerCount').textContent = listeners.length ? listeners.length + ' 项' : '';
     $('listeners').innerHTML = listeners.length
       ? listeners.map((l) =>
@@ -331,12 +380,7 @@ async function loadStatus() {
           (l.listening ? '监听中' : '未监听') + '</span></div>').join('')
       : '<div class="empty-state">暂无监听信息</div>';
 
-    $('infoCoreType').textContent = s.coreType || '-';
-    $('infoVersion').textContent = s.webVersion || '-';
-    $('infoRuntime').textContent = String(s.runtime || '-').split('|')[0].trim();
     $('sideVersion').textContent = s.webVersion || '—';
-    $('aboutRuntime').textContent = s.runtime || '-';
-
     renderNotices(s, listeners);
   } catch (e) {
     if (e.message.indexOf('重新登录') === -1) toast('状态获取失败：' + e.message);
@@ -350,12 +394,13 @@ function intervalLabel(min) {
   if (!m) return '手动';
   if (m < 60) return m + ' 分钟';
   if (m % 60 === 0) return (m / 60) + ' 小时';
-  return m + ' 分钟';
+  return Math.round(m / 60) + ' 小时';
 }
 
 async function loadSubscriptions() {
   const body = $('subBody');
   const empty = $('subEmpty');
+  if (!body) return;
   body.innerHTML = '<tr><td colspan="5" class="muted">加载中…</td></tr>';
   try {
     const res = await api('/api/subscriptions');
@@ -396,24 +441,7 @@ function subModal(s) {
       if (!remarks) { toast('请填写名称'); return false; }
       if (!url) { toast('请填写订阅链接'); return false; }
       if (editing) {
-        const payload = Object.assign({}, {
-          remarks: remarks,
-          url: url,
-          moreUrl: s.moreUrl,
-          enabled: s.enabled,
-          userAgent: s.userAgent,
-          requestHeaders: s.requestHeaders,
-          filter: s.filter,
-          autoUpdateInterval: s.autoUpdateInterval,
-          convertTarget: s.convertTarget,
-          memo: memo,
-          sort: s.sort,
-          prevProfile: s.prevProfile,
-          nextProfile: s.nextProfile,
-          preSocksPort: s.preSocksPort,
-          customCoreType: s.customCoreType,
-          preResolver: s.preResolver,
-        });
+        const payload = Object.assign({}, s, { remarks: remarks, url: url, memo: memo });
         await api('/api/subscriptions/' + encodeURIComponent(s.id), { method: 'PUT', body: payload });
         toast('订阅已保存');
       } else {
@@ -426,14 +454,14 @@ function subModal(s) {
         if (newId) triggerSubUpdate(newId);
       }
       loadSubscriptions();
-      if (!editing) setTimeout(() => { loadProfiles(); loadStatus(); loadSubscriptions(); }, 5000);
+      if (!editing) setTimeout(() => { loadProfiles(); loadGroups(); loadStatus(); loadSubscriptions(); }, 5000);
     });
 }
 
 async function triggerSubUpdate(id) {
   try {
     await api('/api/subscriptions/' + encodeURIComponent(id) + '/update', { method: 'POST' });
-    setTimeout(() => { loadProfiles(); loadStatus(); loadSubscriptions(); }, 5000);
+    setTimeout(() => { loadProfiles(); loadGroups(); loadStatus(); loadSubscriptions(); }, 5000);
   } catch (e) {
     toast('更新失败：' + e.message);
   }
@@ -443,7 +471,7 @@ async function updateAllSubscriptions() {
   try {
     await api('/api/subscriptions/update', { method: 'POST', body: { subscriptionId: null, useProxy: false } });
     toast('已开始更新全部订阅，稍后自动刷新…', 3600);
-    setTimeout(() => { loadProfiles(); loadStatus(); loadSubscriptions(); }, 6000);
+    setTimeout(() => { loadProfiles(); loadGroups(); loadStatus(); loadSubscriptions(); }, 6000);
   } catch (e) {
     toast('更新失败：' + e.message);
   }
@@ -456,6 +484,7 @@ async function deleteSubscription(id) {
     await api('/api/subscriptions/' + encodeURIComponent(id), { method: 'DELETE' });
     toast('已删除');
     loadSubscriptions();
+    loadGroups();
     loadStatus();
   } catch (e) {
     toast('删除失败：' + e.message);
@@ -464,39 +493,148 @@ async function deleteSubscription(id) {
 
 /* ---------- 节点 ---------- */
 
-function delayLabel(p) {
-  if (!p || p.delay === undefined || p.delay === null || p.delay <= 0) return '—';
-  return p.delay + ' ms';
+function protocolLabel(v) {
+  const s = String(v || '-');
+  if (/^vMess$/i.test(s)) return 'VMess';
+  if (/^vless$/i.test(s)) return 'VLESS';
+  if (/^shadowsocks$/i.test(s)) return 'SS';
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function delayText(d) {
+  if (d > 0) return d + ' ms';
+  if (d < 0) return '失败';
+  return '未测';
+}
+
+function formatIp(ip) {
+  if (!ip) return '—';
+  const m = /^([A-Za-z]{2})\s+(.+)$/.exec(ip);
+  if (m) return '(' + m[1].toUpperCase() + ') ' + m[2];
+  return ip;
+}
+
+function speedText(v) {
+  const n = Number(v || 0);
+  return n > 0 ? n.toFixed(2) + ' MB/s' : '—';
+}
+
+async function loadGroups() {
+  try {
+    const res = await api('/api/profile-groups');
+    groupsCache = res.data || [];
+    const sel = $('groupSelect');
+    if (!sel) return;
+    const current = groupsCache.find((g) => g.isCurrent) || groupsCache[0];
+    sel.innerHTML = groupsCache.map((g) => {
+      const name = g.id ? g.name || g.remarks || g.id : '全部节点';
+      return '<option value="' + escapeHtml(g.id) + '"' + (g.isCurrent ? ' selected' : '') + '>' +
+        escapeHtml(name) + '（' + (g.profileCount || 0) + '）</option>';
+    }).join('');
+    if (current && !groupsCache.some((g) => g.isCurrent)) sel.value = current.id;
+    sel.dataset.current = current ? current.id : '';
+  } catch (e) { /* 非关键 */ }
+}
+
+async function loadGroupsAndProfiles() {
+  await loadGroups();
+  await loadProfiles();
 }
 
 async function loadProfiles() {
-  const body = $('profileBody');
+  const list = $('profileList');
   const empty = $('profileEmpty');
-  body.innerHTML = '<tr><td colspan="8" class="muted">加载中…</td></tr>';
+  if (!list) return;
+  if (!profilesCache.length) list.innerHTML = '<div class="empty-state">加载中…</div>';
   try {
     const res = await api('/api/profiles');
     profilesCache = res.data || [];
+    profileSeqMap = new Map();
+    profilesCache.forEach((p, i) => profileSeqMap.set(p.indexId, i + 1));
     empty.classList.toggle('hidden', profilesCache.length > 0);
-    body.innerHTML = profilesCache.map((p) =>
-      '<tr>' +
-      '<td class="name-cell">' + escapeHtml(p.remarks || p.indexId) + '</td>' +
-      '<td class="mono">' + escapeHtml(p.protocol || '-') + '</td>' +
-      '<td class="mono">' + escapeHtml(p.address || '-') + '</td>' +
-      '<td class="mono">' + escapeHtml(p.port || '-') + '</td>' +
-      '<td>' + escapeHtml(p.subscriptionName || '-') + '</td>' +
-      '<td class="mono">' + escapeHtml(delayLabel(p)) + '</td>' +
-      '<td>' + (p.isCurrent ? '<span class="badge ok">当前</span>' : '<span class="muted">-</span>') + '</td>' +
-      '<td class="actions-cell"><span class="cell-actions">' +
-      (p.isCurrent ? '' : '<button class="sm primary" data-prof-action="select" data-id="' + escapeHtml(p.indexId) + '">使用</button>') +
-      '<button class="sm ghost" data-prof-action="latency" data-id="' + escapeHtml(p.indexId) + '">测速</button>' +
-      '<button class="sm" data-prof-action="edit" data-id="' + escapeHtml(p.indexId) + '">编辑</button>' +
-      '<button class="sm danger" data-prof-action="delete" data-id="' + escapeHtml(p.indexId) + '">删除</button>' +
-      '</span></td></tr>').join('');
+    renderProfileStats();
+    renderProfiles();
   } catch (e) {
-    body.innerHTML = '';
+    list.innerHTML = '';
     empty.classList.remove('hidden');
     empty.textContent = '节点加载失败：' + e.message;
   }
+}
+
+function visibleProfiles() {
+  const q = profileSearch.trim().toLowerCase();
+  let arr = profilesCache.filter((p) => !q
+    || String(p.remarks || '').toLowerCase().indexOf(q) >= 0
+    || String(p.address || '').toLowerCase().indexOf(q) >= 0);
+  if (profileSortMode === 'delay') {
+    arr = arr.slice().sort((a, b) => {
+      const ad = a.delay > 0 ? a.delay : 1e9;
+      const bd = b.delay > 0 ? b.delay : 1e9;
+      return ad - bd;
+    });
+  } else if (profileSortMode === 'speed') {
+    arr = arr.slice().sort((a, b) => Number(b.speed || 0) - Number(a.speed || 0));
+  }
+  return arr;
+}
+
+function renderProfileStats() {
+  const total = profilesCache.length;
+  const ok = profilesCache.filter((p) => p.delay > 0).length;
+  const fail = profilesCache.filter((p) => p.delay < 0).length;
+  const untested = profilesCache.filter((p) => !p.delay).length;
+  const el = $('profileStats');
+  if (el) {
+    el.innerHTML = '<span>共 <b>' + total + '</b> 个节点</span>' +
+      '<span>可用 <b>' + ok + '</b></span>' +
+      '<span class="' + (fail ? 'bad' : '') + '">失败 <b>' + fail + '</b></span>' +
+      '<span>未测 <b>' + untested + '</b></span>';
+  }
+}
+
+function renderProfiles() {
+  const list = $('profileList');
+  if (!list) return;
+  const arr = visibleProfiles();
+  if (!arr.length) {
+    list.innerHTML = '<div class="empty-state">' + (profilesCache.length ? '没有匹配的节点' : '还没有节点，请先添加订阅或导入节点。') + '</div>';
+    return;
+  }
+  list.innerHTML = arr.map((p) => {
+    const seq = String(profileSeqMap.get(p.indexId) || 0).padStart(3, '0');
+    const ip = formatIp(p.ipInfo);
+    const speed = speedText(p.speed);
+    const delay = delayText(p.delay);
+    const delayTone = p.delay < 0 ? 'err' : (p.delay > 0 ? 'ok' : '');
+    return '<article class="pcard' + (p.isCurrent ? ' current' : '') + '">' +
+      '<div class="p-top">' +
+        '<span class="p-seq">' + seq + '</span>' +
+        '<div class="p-title">' +
+          '<div class="p-name">' + escapeHtml(p.remarks || p.indexId) + '</div>' +
+          '<div class="p-addr">' + escapeHtml(p.address || '-') + ':' + escapeHtml(p.port || '') +
+            ' · ' + escapeHtml(protocolLabel(p.protocol)) + (p.subscriptionName ? ' · ' + escapeHtml(p.subscriptionName) : '') + '</div>' +
+        '</div>' +
+        '<div class="p-side">' +
+          '<div class="p-badges">' +
+            (p.isCurrent ? '<span class="badge ok">当前</span>' : '') +
+            '<span class="badge ' + delayTone + '">' + escapeHtml(delay) + '</span>' +
+          '</div>' +
+          '<div class="p-actions">' +
+            (p.isCurrent ? '' : '<button class="sm primary" data-prof-action="select" data-id="' + escapeHtml(p.indexId) + '">使用</button>') +
+            '<button class="sm ghost" data-prof-action="latency" data-id="' + escapeHtml(p.indexId) + '">测延迟</button>' +
+            '<button class="sm ghost" data-prof-action="speed" data-id="' + escapeHtml(p.indexId) + '">测速</button>' +
+            '<button class="sm" data-prof-action="edit" data-id="' + escapeHtml(p.indexId) + '">编辑</button>' +
+            '<button class="sm danger" data-prof-action="delete" data-id="' + escapeHtml(p.indexId) + '">删除</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="p-metrics">' +
+        '<span class="m"><span class="k">出口 IP</span><b>' + escapeHtml(ip) + '</b></span>' +
+        '<span class="m"><span class="k">下载速度</span><b>' + escapeHtml(speed) + '</b></span>' +
+        '<span class="m"><span class="k">延迟</span><b>' + escapeHtml(delay) + '</b></span>' +
+      '</div>' +
+      '</article>';
+  }).join('');
 }
 
 function openImportModal() {
@@ -513,6 +651,7 @@ function openImportModal() {
       });
       toast('导入完成');
       loadProfiles();
+      loadGroups();
       loadStatus();
     });
 }
@@ -531,34 +670,180 @@ async function selectProfile(id) {
 async function testLatency(id) {
   try {
     await api('/api/profiles/' + encodeURIComponent(id) + '/latency', { method: 'POST' });
-    toast('已开始测速…');
-    setTimeout(loadProfiles, 3500);
+    toast('已开始真实连接测延迟…');
+    setTimeout(loadProfiles, 2000);
+  } catch (e) {
+    toast('测延迟失败：' + e.message);
+  }
+}
+
+async function testSpeed(id) {
+  try {
+    await api('/api/speedtests', { method: 'POST', body: { Action: 'Speedtest', ProfileIds: [id] } });
+    beginTest('Speedtest', [id]);
   } catch (e) {
     toast('测速失败：' + e.message);
   }
+}
+
+async function runBatch(action) {
+  const ids = visibleProfiles().filter((p) => p.canTest !== false).map((p) => p.indexId);
+  if (!ids.length) { toast('当前没有可测试的节点'); return; }
+  try {
+    await api('/api/speedtests', { method: 'POST', body: { Action: action, ProfileIds: ids } });
+    beginTest(action, ids);
+  } catch (e) {
+    toast((action === 'Realping' ? '测延迟' : '测速') + '失败：' + e.message);
+  }
+}
+
+function beginTest(action, ids) {
+  endTest(false);
+  const baseline = new Map();
+  profilesCache.forEach((p) => {
+    if (ids.indexOf(p.indexId) >= 0) baseline.set(p.indexId, action === 'Realping' ? p.delay : Number(p.speed || 0));
+  });
+  testState = { action: action, ids: ids, baseline: baseline, timer: null, lastOps: Date.now() };
+  $('testProgress').classList.remove('hidden');
+  updateTestProgress(0);
+  testState.timer = setInterval(pollTest, 1600);
+  toast((action === 'Realping' ? '真实连接测延迟' : '测速') + '已开始（' + ids.length + ' 个节点）');
+}
+
+function updateTestProgress(done) {
+  const g = testState;
+  if (!g) return;
+  const n = g.ids.length;
+  const pct = n ? Math.round(done * 100 / n) : 0;
+  $('testProgressText').textContent = (g.action === 'Realping' ? '测延迟' : '测速') + ' ' + done + '/' + n + ' · ' + pct + '%';
+  $('testProgressBar').style.width = pct + '%';
+}
+
+async function pollTest() {
+  if (!testState) return;
+  await loadProfiles();
+  if (!testState) return;
+  let done = 0;
+  testState.ids.forEach((id) => {
+    const p = profilesCache.find((x) => x.indexId === id);
+    if (!p) return;
+    const cur = testState.action === 'Realping' ? p.delay : Number(p.speed || 0);
+    if (cur !== testState.baseline.get(id)) done++;
+  });
+  updateTestProgress(done);
+  try {
+    const res = await api('/api/operations');
+    const ops = res.data || [];
+    if (ops.indexOf('speedtest') < 0) endTest(true);
+  } catch (e) { /* 继续保持 */ }
+}
+
+function endTest(finished) {
+  if (!testState) return;
+  clearInterval(testState.timer);
+  testState = null;
+  $('testProgress').classList.add('hidden');
+  $('testProgressBar').style.width = '0';
+  if (finished) {
+    toast('测试完成');
+    loadProfiles();
+  }
+}
+
+async function stopTest() {
+  try { await api('/api/speedtests', { method: 'DELETE' }); } catch (e) { /* ignore */ }
+  try { await api('/api/latency/stop', { method: 'POST' }); } catch (e) { /* ignore */ }
+  endTest(false);
+  toast('已停止测试');
+}
+
+function parseJsonOrKeep(text, original) {
+  const t = String(text || '').trim();
+  if (!t) return original || null;
+  try { return JSON.stringify(JSON.parse(t)); } catch (e) { throw new Error('JSON 格式错误，请检查'); }
 }
 
 async function editProfile(id) {
   try {
     const res = await api('/api/profiles/' + encodeURIComponent(id));
     const item = res.data || {};
-    openModal('编辑节点',
-      '<div class="field"><label for="f_remark">名称</label>' +
-      '<input id="f_remark" value="' + escapeHtml(item.remarks || '') + '"></div>' +
-      '<div class="field"><label>地址 / 端口</label>' +
-      '<input disabled value="' + escapeHtml((item.address || '') + ':' + (item.port || '')) + '"></div>',
-      '保存',
-      async () => {
-        const remarks = $('f_remark').value.trim();
-        if (!remarks) { toast('请填写名称'); return false; }
-        item.remarks = remarks;
-        await api('/api/profiles/' + encodeURIComponent(id), { method: 'PUT', body: item });
-        toast('已保存');
-        loadProfiles();
+    const networks = ['tcp', 'ws', 'grpc', 'httpupgrade', 'xhttp', 'kcp', 'quic', 'http'];
+    if (networks.indexOf(item.network || '') < 0 && item.network) networks.unshift(item.network);
+    const securities = ['', 'tls', 'reality'];
+    if (securities.indexOf(item.streamSecurity || '') < 0 && item.streamSecurity) securities.push(item.streamSecurity);
+    const protoJson = item.protoExtra ? prettyJson(item.protoExtra) : '';
+    const transJson = item.transportExtra ? prettyJson(item.transportExtra) : '';
+    const body =
+      (item.subid ? '<div class="warnbox"><div><b>订阅节点</b>：保存后会在下次订阅更新时被覆盖。建议只修改名称或另建节点。</div></div>' : '') +
+      '<div class="fgrid">' +
+        '<label class="f full"><span>名称</span><input id="e_remarks" value="' + escapeHtml(item.remarks || '') + '"></label>' +
+        '<label class="f full"><span>地址</span><input id="e_address" value="' + escapeHtml(item.address || '') + '"></label>' +
+        '<label class="f"><span>端口</span><input id="e_port" type="number" value="' + escapeHtml(item.port || '') + '"></label>' +
+        '<label class="f"><span>协议</span><input value="' + escapeHtml(protocolLabel(item.configType)) + '" disabled></label>' +
+        '<label class="f"><span>密码 / UUID</span><input id="e_password" value="' + escapeHtml(item.password || '') + '"></label>' +
+        '<label class="f"><span>用户名</span><input id="e_username" value="' + escapeHtml(item.username || '') + '"></label>' +
+        '<label class="f"><span>传输网络</span><select id="e_network">' + networks.map((n) => '<option value="' + escapeHtml(n) + '"' + ((item.network || '') === n ? ' selected' : '') + '>' + escapeHtml(n || '默认') + '</option>').join('') + '</select></label>' +
+        '<label class="f"><span>传输安全</span><select id="e_security">' + securities.map((n) => '<option value="' + escapeHtml(n) + '"' + ((item.streamSecurity || '') === n ? ' selected' : '') + '>' + escapeHtml(n || '无') + '</option>').join('') + '</select></label>' +
+        '<label class="f"><span>SNI</span><input id="e_sni" value="' + escapeHtml(item.sni || '') + '"></label>' +
+        '<label class="f"><span>指纹</span><input id="e_fingerprint" value="' + escapeHtml(item.fingerprint || '') + '"></label>' +
+        '<label class="f"><span>ALPN</span><input id="e_alpn" value="' + escapeHtml(item.alpn || '') + '"></label>' +
+        '<label class="f"><span>允许不安全</span><select id="e_allowInsecure">' +
+          '<option value=""' + (!item.allowInsecure ? ' selected' : '') + '>默认</option>' +
+          '<option value="true"' + (String(item.allowInsecure) === 'true' ? ' selected' : '') + '>是</option>' +
+          '<option value="false"' + (String(item.allowInsecure) === 'false' ? ' selected' : '') + '>否</option>' +
+        '</select></label>' +
+        '<label class="f"><span>Reality 公钥</span><input id="e_publicKey" value="' + escapeHtml(item.publicKey || '') + '"></label>' +
+        '<label class="f"><span>ShortId</span><input id="e_shortId" value="' + escapeHtml(item.shortId || '') + '"></label>' +
+        '<label class="f"><span>PreSocksPort</span><input id="e_preSocks" type="number" value="' + escapeHtml(item.preSocksPort || '') + '"></label>' +
+        '<label class="f"><span>Mux</span><select id="e_mux">' +
+          '<option value=""' + (item.muxEnabled === null || item.muxEnabled === undefined ? ' selected' : '') + '>默认</option>' +
+          '<option value="true"' + (item.muxEnabled === true ? ' selected' : '') + '>开启</option>' +
+          '<option value="false"' + (item.muxEnabled === false ? ' selected' : '') + '>关闭</option>' +
+        '</select></label>' +
+      '</div>' +
+      '<div class="advanced">' +
+        '<div class="sub-label" style="margin-top:0">更多设置（高级）</div>' +
+        '<label class="f full" style="margin-bottom:10px"><span>ProtoExtra（协议扩展 JSON）</span><textarea id="e_proto" spellcheck="false" placeholder="{ }">' + escapeHtml(protoJson) + '</textarea></label>' +
+        '<label class="f full"><span>TransportExtra（传输扩展 JSON）</span><textarea id="e_trans" spellcheck="false" placeholder="{ }">' + escapeHtml(transJson) + '</textarea></label>' +
+        '<p class="card-note">Flow、加密方式、WS/gRPC/KCP/XHTTP 等参数保存在以上 JSON 中，保存时会先校验 JSON 再合并到节点。</p>' +
+      '</div>';
+    openModal('编辑节点', body, '保存', async () => {
+      const remarks = $('e_remarks').value.trim();
+      const address = $('e_address').value.trim();
+      const port = clampInt($('e_port').value, 0);
+      if (!remarks) { toast('请填写名称'); return false; }
+      if (!address || port <= 0) { toast('请填写地址和端口'); return false; }
+      const payload = Object.assign({}, item, {
+        remarks: remarks,
+        address: address,
+        port: port,
+        password: $('e_password').value,
+        username: $('e_username').value,
+        network: $('e_network').value,
+        streamSecurity: $('e_security').value,
+        sni: $('e_sni').value.trim(),
+        fingerprint: $('e_fingerprint').value.trim(),
+        alpn: $('e_alpn').value.trim(),
+        allowInsecure: $('e_allowInsecure').value,
+        publicKey: $('e_publicKey').value.trim(),
+        shortId: $('e_shortId').value.trim(),
+        preSocksPort: $('e_preSocks').value ? clampInt($('e_preSocks').value, 0) : null,
+        muxEnabled: $('e_mux').value === '' ? null : ($('e_mux').value === 'true'),
+        protoExtra: parseJsonOrKeep($('e_proto').value, item.protoExtra),
+        transportExtra: parseJsonOrKeep($('e_trans').value, item.transportExtra),
       });
+      await api('/api/profiles/' + encodeURIComponent(id), { method: 'PUT', body: payload });
+      toast('已保存');
+      loadProfiles();
+      loadStatus();
+    }, true);
   } catch (e) {
     toast('读取节点失败：' + e.message);
   }
+}
+
+function prettyJson(text) {
+  try { return JSON.stringify(JSON.parse(text), null, 2); } catch (e) { return text; }
 }
 
 async function deleteProfile(id) {
@@ -574,13 +859,531 @@ async function deleteProfile(id) {
   }
 }
 
+async function deleteInvalidProfiles() {
+  if (!confirm('删除当前列表中延迟测试失败的节点（delay = -1）？')) return;
+  try {
+    const gid = $('groupSelect') ? $('groupSelect').value : '';
+    const q = gid ? ('?subscriptionId=' + encodeURIComponent(gid)) : '';
+    const r = await api('/api/profiles/invalid-test-results' + q, { method: 'DELETE' });
+    const removed = r && r.data && (r.data.removed || r.data.deleted);
+    toast('已删除无效节点' + (removed ? '（' + removed + '）' : ''));
+    loadProfiles();
+    loadStatus();
+  } catch (e) {
+    toast('删除失败：' + e.message);
+  }
+}
+
+async function switchGroup(value) {
+  try {
+    await api('/api/profile-groups/current', { method: 'PUT', body: { SubscriptionId: value || null } });
+    await loadGroups();
+    await loadProfiles();
+    loadStatus();
+  } catch (e) {
+    toast('切换订阅失败：' + e.message);
+  }
+}
+
+/* ---------- 设置 ---------- */
+
+function makeSettings(d) {
+  d = d || {};
+  const inb = d.inbound || {};
+  const core = d.core || {};
+  const app = d.app || {};
+  const sp = d.speedTest || {};
+  const opt = d.options || {};
+  const testUrl = sp.speedTestUrl || '';
+  const pingUrl = sp.speedPingTestUrl || '';
+  const testUrls = opt.speedTestUrls || [];
+  const pingUrls = opt.speedPingTestUrls || [];
+  return {
+    inbound: {
+      localPort: num(inb.localPort),
+      second: !!inb.secondLocalPortEnabled,
+      udp: !!inb.udpEnabled,
+      sniff: !!inb.sniffingEnabled,
+      routeOnly: !!inb.routeOnly,
+      dest: (inb.destOverride || []).slice(),
+      lan: pick(inb, 'allowLANConn', 'allowLanConn') !== false,
+      newPort4LAN: !!pick(inb, 'newPort4LAN', 'newPort4Lan'),
+      user: inb.user || '',
+      pass: inb.pass || '',
+      secondUser: pick(inb, 'secondLocalPortUser', 'secondLocalPortUserName') || '',
+      secondPass: pick(inb, 'secondLocalPortPass', 'secondLocalPortPassword') || ''
+    },
+    core: {
+      log: !!core.logEnabled,
+      level: core.loglevel || 'warning',
+      fingerprint: core.defFingerprint || 'chrome',
+      ua: core.defUserAgent || 'chrome',
+      sendThrough: core.sendThrough || '',
+      bindIf: core.bindInterface || '',
+      muxRay: num(core.mux4RayConcurrency),
+      muxXudp: num(core.mux4RayXudpConcurrency),
+      xudp443: core.mux4RayXudpProxyUDP443 || '',
+      sboxMux: core.mux4SboxProtocol || '',
+      sboxPad: core.mux4SboxPadding !== false,
+      cache: core.enableCacheFile4Sbox !== false,
+      hyUp: num(core.hy2UpMbps),
+      hyDown: num(core.hy2DownMbps),
+      fragment: !!core.enableFragment,
+      finalFragment: !!core.enableFinalFragment,
+      fragmentPackets: core.fragmentPackets || '',
+      fragmentLengths: core.fragmentLengths || [],
+      fragmentDelays: core.fragmentDelays || [],
+      fragmentMaxSplit: core.fragmentMaxSplit || ''
+    },
+    app: {
+      stats: !!app.enableStatistics,
+      realtime: !!app.displayRealTimeSpeed,
+      keepOlder: !!app.keepOlderDedupl,
+      geoInterval: num(app.geoAutoUpdateInterval),
+      cert: app.rootCertProvider || '',
+      convertUrl: app.subConvertUrl || '',
+      geoUrl: app.geoSourceUrl || '',
+      srsUrl: app.srsSourceUrl || '',
+      templateUrl: app.routeRulesTemplateSourceUrl || ''
+    },
+    speed: {
+      timeout: num(sp.speedTestTimeout),
+      concurrency: num(sp.mixedConcurrencyCount),
+      testUrl: testUrl,
+      testUrlSel: testUrls.indexOf(testUrl) >= 0 ? testUrl : '__manual__',
+      pingUrl: pingUrl,
+      pingUrlSel: pingUrls.indexOf(pingUrl) >= 0 ? pingUrl : '__manual__',
+      ipApi: pick(sp, 'ipapiUrl', 'iPAPIUrl', 'ipApiUrl') || '',
+      udpTarget: sp.udpTestTarget || ''
+    },
+    routing: {
+      xray: d.domainStrategy || '',
+      sbox: d.domainStrategy4Singbox || ''
+    },
+    coreTypes: (d.coreTypes || []).map((x) => ({ configType: x.configType, coreType: x.coreType })),
+    options: {
+      logLevels: opt.logLevels || [],
+      rootCertProviders: opt.rootCertProviders || [],
+      fingerprints: opt.fingerprints || [],
+      userAgents: opt.userAgents || [],
+      mux4SboxProtocols: opt.mux4SboxProtocols || [],
+      xudp443: opt.mux4RayXudpProxyUDP443Options || ['reject', 'skip'],
+      destProtocols: opt.destOverrideProtocols || [],
+      xrayStrategies: opt.routingBasicDomainStrategies || [],
+      sboxStrategies: opt.routingBasicDomainStrategies4Singbox || [],
+      mixedCounts: opt.mixedConcurrencyCounts || [],
+      timeouts: opt.speedTestTimeouts || [],
+      testUrls: testUrls,
+      pingUrls: pingUrls,
+      udpTargets: opt.udpTestTargets || [],
+      ipApis: opt.iPAPIUrls || opt.ipapiUrls || [],
+      geoSources: opt.geoFilesSources || [],
+      srsSources: opt.singboxRulesetSources || [],
+      routingSources: opt.routingRulesSources || []
+    }
+  };
+}
+
+async function loadSettings() {
+  try {
+    const res = await api('/api/settings');
+    settingsState = makeSettings(res.data || {});
+    settingsDirty = false;
+    updateDirtyUi();
+    renderSettings();
+    loadWebdav();
+  } catch (e) {
+    const grid = $('settingsGrid');
+    if (grid) grid.innerHTML = '<div class="empty-state">设置加载失败：' + escapeHtml(e.message) + '</div>';
+  }
+}
+
+function getS(path) {
+  return path.split('.').reduce((o, k) => (o == null ? o : o[k]), settingsState);
+}
+function setS(path, v) {
+  const ks = path.split('.');
+  const last = ks.pop();
+  const o = ks.reduce((x, k) => x[k], settingsState);
+  o[last] = v;
+}
+function updateDirtyUi() {
+  const b = $('settingsDirty');
+  if (b) b.classList.toggle('on', settingsDirty);
+}
+function markDirty() {
+  settingsDirty = true;
+  updateDirtyUi();
+}
+
+function settingsField(k, label, type, ph) {
+  const v = getS(k);
+  return '<label class="setting"><span class="s-label">' + label + '</span><input class="ctl" data-k="' + k + '" type="' + (type || 'text') + '" value="' + escapeHtml(v == null ? '' : v) + '" placeholder="' + escapeHtml(ph || '') + '"></label>';
+}
+
+function settingsSelect(k, label, opts, labels) {
+  const cur = String(getS(k) == null ? '' : getS(k));
+  const list = (opts || []).map(String);
+  if (list.indexOf(cur) < 0 && cur !== '') list.push(cur);
+  return '<label class="setting"><span class="s-label">' + label + '</span><select class="ctl" data-k="' + k + '">' +
+    list.map((o) => '<option value="' + escapeHtml(o) + '"' + (cur === String(o) ? ' selected' : '') + '>' +
+      escapeHtml(labels && labels[o] ? labels[o] : o) + '</option>').join('') + '</select></label>';
+}
+
+function urlLabel(u) {
+  try {
+    const x = new URL(u);
+    const p = x.pathname.length > 22 ? x.pathname.slice(0, 22) + '…' : x.pathname;
+    return x.host + p;
+  } catch (e) { return u; }
+}
+
+function settingsCombo(k, selKey, label, opts) {
+  const cur = String(getS(k) == null ? '' : getS(k));
+  let sel = String(getS(selKey) == null ? '' : getS(selKey));
+  if (opts.indexOf(cur) < 0) sel = '__manual__';
+  const manual = sel === '__manual__';
+  const html = '<label class="setting"><span class="s-label">' + label + '</span><select class="ctl" data-k="' + selKey + '">' +
+    opts.map((o) => '<option value="' + escapeHtml(o) + '"' + (cur === o ? ' selected' : '') + '>' + escapeHtml(urlLabel(o)) + '</option>').join('') +
+    '<option value="__manual__"' + (manual ? ' selected' : '') + '>手动输入</option></select></label>';
+  return manual
+    ? html + '<label class="setting"><span class="s-label">手动输入地址</span><input class="ctl" data-k="' + k + '" value="' + escapeHtml(cur) + '" placeholder="https://"></label>'
+    : html;
+}
+
+function settingsSwitch(k, label, hint) {
+  return '<div class="switch-row"><div class="sw-text"><div class="sw-label">' + label + '</div>' +
+    (hint ? '<div class="sw-hint">' + hint + '</div>' : '') + '</div>' +
+    '<label class="switch"><input type="checkbox" data-k="' + k + '"' + (getS(k) ? ' checked' : '') + '><i></i></label></div>';
+}
+
+function settingsChips(k, items) {
+  const arr = getS(k) || [];
+  return '<div class="chips">' + (items || []).map((v) =>
+    '<button type="button" class="chip' + (arr.indexOf(v) >= 0 ? ' on' : '') + '" data-chip="' + k + '" data-val="' + escapeHtml(v) + '">' +
+    escapeHtml(v.toUpperCase()) + '</button>').join('') + '</div>';
+}
+
+function card(title, badge, body) {
+  return '<section class="card"><div class="card-head"><h2>' + title + '</h2>' +
+    (badge ? '<span class="card-badge">' + badge + '</span>' : '') + '</div>' + body + '</section>';
+}
+
+function coreTypeKind(v) {
+  return String(v || '').toLowerCase().replace(/[-_]/g, '') === 'singbox' ? 'singbox' : 'xray';
+}
+
+function renderSettings() {
+  const grid = $('settingsGrid');
+  if (!grid || !settingsState) return;
+  const S = settingsState;
+  const o = S.options;
+  const cards = [];
+
+  const secondPanel = S.inbound.second
+    ? '<div class="sub-panel"><div class="grid2">' +
+      '<label class="setting"><span class="s-label">第二本地端口</span><input class="ctl" value="' + (S.inbound.localPort + 1) + '" disabled></label>' +
+      settingsField('inbound.secondUser', '用户名', 'text', '留空则免认证') + '</div>' +
+      settingsField('inbound.secondPass', '密码', 'password', '留空则免认证') +
+      '<p class="card-note">端口固定为本地端口 + 1；用户名和密码都留空表示第二端口免认证，只填一项无法保存。</p></div>'
+    : '';
+
+  cards.push(card('入站与本地端口', 'INBOUND',
+    settingsField('inbound.localPort', '本地端口', 'number') +
+    '<div class="switches">' +
+      settingsSwitch('inbound.udp', 'UDP 转发') +
+      settingsSwitch('inbound.sniff', '流量嗅探') +
+      settingsSwitch('inbound.routeOnly', '仅路由（RouteOnly）') +
+      settingsSwitch('inbound.second', '启用第二本地端口') +
+    '</div>' + secondPanel +
+    '<div class="sub-label">目标覆盖</div>' + settingsChips('inbound.dest', o.destProtocols) +
+    '<p class="card-note">局域网连接固定开启，不再提供关闭选项；修改本地端口后需重启内核生效。</p>'));
+
+  cards.push(card('测速与 IP 信息', 'SPEEDTEST',
+    '<div class="grid2">' +
+      settingsSelect('speed.timeout', '测速超时', o.timeouts, null) +
+      settingsSelect('speed.concurrency', '混合测速并发', o.mixedCounts, null) +
+    '</div>' +
+    settingsCombo('speed.testUrl', 'speed.testUrlSel', '测速地址（下载）', o.testUrls) +
+    settingsCombo('speed.pingUrl', 'speed.pingUrlSel', 'Ping 测试地址（真实连接）', o.pingUrls) +
+    '<div class="grid2">' +
+      settingsSelect('speed.ipApi', 'IP 信息 API', o.ipApis, null) +
+      settingsSelect('speed.udpTarget', 'UDP 测试目标', o.udpTargets, null) +
+    '</div>' +
+    '<p class="card-note">延迟测试使用 realping（通过节点真实访问 Ping 地址），不使用快速 TCP。节点列表显示「(国家) 出口 IP」。</p>'));
+
+  cards.push(card('核心参数', 'CORE',
+    '<div class="grid2">' +
+      settingsSelect('core.level', '日志等级', o.logLevels, null) +
+      settingsSelect('core.fingerprint', '默认指纹', o.fingerprints, null) +
+    '</div>' +
+    settingsSelect('core.ua', '默认 User-Agent', o.userAgents, null) +
+    '<div class="grid2">' +
+      settingsField('core.sendThrough', '发送接口', 'text', '可留空') +
+      settingsField('core.bindIf', '绑定网卡', 'text', '可留空') +
+    '</div>' +
+    '<div class="switches">' +
+      settingsSwitch('core.log', '启用日志') +
+      settingsSwitch('core.cache', '缓存文件（sing-box）') +
+      settingsSwitch('core.sboxPad', 'Mux 填充（sing-box）') +
+      settingsSwitch('core.fragment', '启用分片') +
+      settingsSwitch('core.finalFragment', '最终分片') +
+    '</div>' +
+    '<div class="grid2">' +
+      settingsField('core.muxRay', 'Mux 并发', 'number') +
+      settingsField('core.muxXudp', 'XUDP 并发', 'number') +
+    '</div>' +
+    '<div class="grid2">' +
+      settingsSelect('core.xudp443', 'XUDP 代理 UDP443', o.xudp443, null) +
+      settingsSelect('core.sboxMux', 'sing-box Mux 协议', o.mux4SboxProtocols, null) +
+    '</div>' +
+    '<div class="grid2">' +
+      settingsField('core.hyUp', 'Hysteria2 上行（Mbps）', 'number') +
+      settingsField('core.hyDown', 'Hysteria2 下行（Mbps）', 'number') +
+    '</div>' +
+    '<p class="card-note">部分参数仅对 Xray 或 sing-box 生效，切换内核后按实际支持情况应用。</p>'));
+
+  cards.push(card('路由与 DNS', 'ROUTING',
+    '<div class="grid2">' +
+      settingsSelect('routing.xray', 'Xray 域名策略', o.xrayStrategies, null) +
+      settingsSelect('routing.sbox', 'sing-box 域名策略', o.sboxStrategies, null) +
+    '</div>' +
+    '<div class="manage-row"><div><div class="m-name">路由配置</div><div class="m-desc">复杂规则与 DNS 配置在 PC 客户端维护</div></div></div>' +
+    '<p class="card-note">Web 端保留常用域名策略；恢复默认不会清除已有路由规则和 DNS 配置。</p>'));
+
+  let sampleXray = 'xray';
+  let sampleSbox = 'sing_box';
+  S.coreTypes.forEach((m) => {
+    if (coreTypeKind(m.coreType) === 'singbox') sampleSbox = m.coreType;
+    else sampleXray = m.coreType;
+  });
+  cards.push(card('内核类型映射', 'CORE MAP',
+    '<div>' + S.coreTypes.map((m, i) =>
+      '<div class="ct-row"><span class="ct-type">' + escapeHtml(protocolLabel(m.configType)) + '</span>' +
+      '<select class="ctl" data-ct="' + i + '">' +
+        '<option value="' + escapeHtml(sampleXray) + '"' + (coreTypeKind(m.coreType) === 'xray' ? ' selected' : '') + '>Xray</option>' +
+        '<option value="' + escapeHtml(sampleSbox) + '"' + (coreTypeKind(m.coreType) === 'singbox' ? ' selected' : '') + '>sing-box</option>' +
+      '</select></div>').join('') + '</div>' +
+    '<p class="card-note">Hysteria2 / TUIC / WireGuard / MASQUE 建议使用 sing-box；本镜像只包含 Xray 与 sing-box 内核。</p>'));
+
+  cards.push(card('应用与更新', 'APP',
+    '<div class="switches">' +
+      settingsSwitch('app.stats', '启用流量统计') +
+      settingsSwitch('app.realtime', '显示实时速率') +
+      settingsSwitch('app.keepOlder', '去重时保留旧节点') +
+    '</div>' +
+    '<div class="grid2">' +
+      settingsSelect('app.geoInterval', 'Geo 自动更新', ['0', '1', '3', '7', '14', '30'], { '0': '关闭', '1': '每天', '3': '每 3 天', '7': '每 7 天', '14': '每 14 天', '30': '每 30 天' }) +
+      settingsSelect('app.cert', '根证书来源', o.rootCertProviders, null) +
+    '</div>' +
+    settingsField('app.convertUrl', '订阅转换服务地址', 'text', '可留空') +
+    '<div class="grid2">' +
+      settingsField('app.geoUrl', 'Geo 源 URL', 'text', '留空使用内置默认') +
+      settingsField('app.srsUrl', 'SRS 源 URL', 'text', '留空使用内置默认') +
+    '</div>' +
+    settingsField('app.templateUrl', '路由规则模板源 URL', 'text', '留空使用内置默认') +
+    '<p class="card-note">源地址留空则使用内置默认值；自动更新在后台执行。</p>'));
+
+  cards.push(card('WebDAV 备份', 'BACKUP',
+    '<label class="setting"><span class="s-label">WebDAV 地址</span><input class="ctl" id="wdUrl" value="' + escapeHtml(webdavState ? webdavState.url || '' : '') + '" placeholder="https://dav.example.com/remote.php/dav/files/user"></label>' +
+    '<div class="grid2">' +
+      '<label class="setting"><span class="s-label">用户名</span><input class="ctl" id="wdUser" value="' + escapeHtml(webdavState ? webdavState.userName || '' : '') + '"></label>' +
+      '<label class="setting"><span class="s-label">密码</span><input class="ctl" id="wdPass" type="password" placeholder="' + (webdavState && webdavState.hasPassword ? '已保存，留空不修改' : '') + '"></label>' +
+    '</div>' +
+    '<label class="setting"><span class="s-label">目录</span><input class="ctl" id="wdDir" value="' + escapeHtml(webdavState ? webdavState.dirName || '' : '') + '" placeholder="可选"></label>' +
+    '<div class="btn-row">' +
+      '<button class="sm primary" data-wd-action="backup">立即备份</button>' +
+      '<button class="sm ghost" data-wd-action="restore">从备份恢复</button>' +
+      '<button class="sm ghost" data-wd-action="check">测试连接</button>' +
+      '<button class="sm ghost" data-wd-action="save">仅保存</button>' +
+    '</div>' +
+    '<p class="card-note">备份包含订阅、节点与设置；恢复前会提示覆盖。</p>'));
+
+  const httpsText = httpsInfo ? ('当前' + (httpsInfo.enabled ? '已启用' : '已关闭') + ' · ' + (httpsInfo.port || '9888') + ' 端口') : '在「HTTPS 设置」页维护';
+  cards.push(card('HTTPS 与访问', 'TLS',
+    '<div class="manage-row"><div><div class="m-name">HTTPS</div><div class="m-desc">' + httpsText + '</div></div>' +
+    '<button class="sm ghost" data-nav="https">前往设置</button></div>' +
+    '<p class="card-note">证书与端口在「HTTPS 设置」页维护，启用后容器会自动重启。</p>'));
+
+  grid.innerHTML = cards.join('');
+}
+
+async function loadWebdav() {
+  try {
+    const res = await api('/api/settings/webdav');
+    webdavState = res.data || res || {};
+    if ($('wdUrl')) $('wdUrl').value = webdavState.url || '';
+    if ($('wdUser')) $('wdUser').value = webdavState.userName || '';
+    if ($('wdDir')) $('wdDir').value = webdavState.dirName || '';
+    if ($('wdPass')) $('wdPass').value = '';
+  } catch (e) { /* 非关键 */ }
+}
+
+function webdavPayload() {
+  return {
+    Url: $('wdUrl') ? $('wdUrl').value.trim() : '',
+    UserName: $('wdUser') ? $('wdUser').value.trim() : '',
+    Password: $('wdPass') && $('wdPass').value ? $('wdPass').value : null,
+    DirName: $('wdDir') ? $('wdDir').value.trim() : '',
+  };
+}
+
+async function saveWebdav(silent) {
+  await api('/api/settings/webdav', { method: 'PUT', body: webdavPayload() });
+  if (!silent) toast('WebDAV 设置已保存');
+  loadWebdav();
+}
+
+async function webdavAction(action) {
+  try {
+    if (action === 'save') { await saveWebdav(false); return; }
+    if (action === 'check') {
+      await saveWebdav(true);
+      await api('/api/backup/webdav/check', { method: 'POST' });
+      toast('WebDAV 连接成功');
+      return;
+    }
+    if (action === 'backup') {
+      await saveWebdav(true);
+      await api('/api/backup/webdav', { method: 'POST' });
+      toast('已开始备份到 WebDAV');
+      return;
+    }
+    if (action === 'restore') {
+      if (!confirm('从 WebDAV 恢复会覆盖当前数据，确定继续？')) return;
+      await saveWebdav(true);
+      await api('/api/backup/webdav/restore', { method: 'POST' });
+      toast('已开始从 WebDAV 恢复，稍后自动刷新…', 4000);
+    }
+  } catch (e) {
+    toast('操作失败：' + e.message);
+  }
+}
+
+function settingsPayload() {
+  const S = settingsState;
+  const ib = S.inbound;
+  const c = S.core;
+  const a = S.app;
+  const sp = S.speed;
+  return {
+    Inbound: {
+      LocalPort: clampInt(ib.localPort, 0),
+      SecondLocalPortEnabled: !!ib.second,
+      UdpEnabled: !!ib.udp,
+      SniffingEnabled: !!ib.sniff,
+      DestOverride: ib.dest,
+      RouteOnly: !!ib.routeOnly,
+      AllowLANConn: true,
+      NewPort4LAN: !!ib.newPort4LAN,
+      User: ib.user || '',
+      Pass: ib.pass || '',
+      SecondLocalPortUser: ib.secondUser || '',
+      SecondLocalPortPass: ib.secondPass || '',
+    },
+    Core: {
+      LogEnabled: !!c.log,
+      Loglevel: c.level,
+      DefFingerprint: c.fingerprint,
+      DefUserAgent: c.ua,
+      SendThrough: c.sendThrough || null,
+      BindInterface: c.bindIf || null,
+      Mux4RayConcurrency: clampInt(c.muxRay, 0),
+      Mux4RayXudpConcurrency: clampInt(c.muxXudp, 0),
+      Mux4RayXudpProxyUDP443: c.xudp443 || null,
+      Mux4SboxProtocol: c.sboxMux,
+      Mux4SboxPadding: !!c.sboxPad,
+      EnableCacheFile4Sbox: !!c.cache,
+      Hy2UpMbps: clampInt(c.hyUp, 0),
+      Hy2DownMbps: clampInt(c.hyDown, 0),
+      EnableFragment: !!c.fragment,
+      EnableFinalFragment: !!c.finalFragment,
+      FragmentPackets: c.fragmentPackets || null,
+      FragmentLengths: c.fragmentLengths || [],
+      FragmentDelays: c.fragmentDelays || [],
+      FragmentMaxSplit: c.fragmentMaxSplit || null,
+    },
+    Application: {
+      EnableStatistics: !!a.stats,
+      DisplayRealTimeSpeed: !!a.realtime,
+      KeepOlderDedupl: !!a.keepOlder,
+      GeoAutoUpdateInterval: clampInt(a.geoInterval, 0),
+      RootCertProvider: a.cert || null,
+      GeoSourceUrl: a.geoUrl || null,
+      SrsSourceUrl: a.srsUrl || null,
+      RouteRulesTemplateSourceUrl: a.templateUrl || null,
+      SubConvertUrl: a.convertUrl || null,
+    },
+    SpeedTest: {
+      SpeedTestTimeout: clampInt(sp.timeout, 10),
+      SpeedTestUrl: sp.testUrl,
+      SpeedPingTestUrl: sp.pingUrl,
+      MixedConcurrencyCount: clampInt(sp.concurrency, 4),
+      IPAPIUrl: sp.ipApi,
+      UdpTestTarget: sp.udpTarget,
+    },
+    CoreTypes: S.coreTypes.map((m) => ({ ConfigType: m.configType, CoreType: m.coreType })),
+    DomainStrategy: S.routing.xray,
+    DomainStrategy4Singbox: S.routing.sbox,
+  };
+}
+
+function validateSettings() {
+  const S = settingsState;
+  if (!S) return '设置尚未加载';
+  if (clampInt(S.inbound.localPort, 0) <= 0 || clampInt(S.inbound.localPort, 0) > 65534) return '本地端口无效';
+  if (S.inbound.second && (!!S.inbound.secondUser) !== (!!S.inbound.secondPass)) {
+    return '第二端口用户名和密码必须同时填写或同时留空';
+  }
+  if (!/^https?:\/\//i.test(S.speed.testUrl || '')) return '测速地址必须是 http(s) 地址';
+  if (!/^https?:\/\//i.test(S.speed.pingUrl || '')) return 'Ping 测速地址必须是 http(s) 地址';
+  if (!S.core.level) return '请选择日志等级';
+  return '';
+}
+
+async function saveSettings() {
+  if (!settingsState) return;
+  const err = validateSettings();
+  if (err) { toast(err); return; }
+  const btn = $('saveSettings');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/settings/apply', { method: 'PUT', body: settingsPayload() });
+    settingsDirty = false;
+    updateDirtyUi();
+    const restart = r && (r.code === 'settings.savedRestartRequired' || r.messageKey === 'settings.savedRestartRequired');
+    toast(restart ? '已保存，内核重启中…' : '设置已保存并应用');
+    await loadSettings();
+    loadStatus();
+  } catch (e) {
+    toast('保存失败：' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function resetSettings() {
+  if (!confirm('恢复默认设置？\n\n保留：本地端口、第二端口及认证、局域网、流量统计、WebDAV、HTTPS、订阅与节点、路由/DNS 配置、根证书来源。\n重置：UDP/嗅探/RouteOnly/目标覆盖、核心参数、测速参数、应用其余项、路由域名策略、内核类型映射。')) return;
+  const btn = $('resetSettings');
+  btn.disabled = true;
+  try {
+    await api('/api/settings/reset', { method: 'POST' });
+    toast('已恢复默认设置');
+    await loadSettings();
+    loadStatus();
+  } catch (e) {
+    toast('恢复默认失败：' + e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 /* ---------- 日志 ---------- */
 
 function startLogsTimer() {
   stopLogsTimer();
   logsTimer = setInterval(loadLogs, 5000);
 }
-
 function stopLogsTimer() {
   if (logsTimer) { clearInterval(logsTimer); logsTimer = null; }
 }
@@ -622,6 +1425,7 @@ async function clearLogs() {
 async function loadHttps() {
   try {
     const c = await api('/api/https/config');
+    httpsInfo = c || null;
     const state = $('httpsStateBadge');
     state.textContent = c.enabled ? 'HTTPS 已启用' : 'HTTPS 已关闭';
     state.className = 'badge ' + (c.enabled ? 'ok' : 'warn');
@@ -643,8 +1447,16 @@ async function loadAbout() {
     const a = await api('/api/about');
     $('aboutSource').textContent = a.sourceVersion || '-';
     $('aboutBuild').textContent = a.buildVersion || '-';
-    if (lastStatus) $('aboutRuntime').textContent = lastStatus.runtime || '-';
-  } catch (e) { /* 非关键 */ }
+    const s = lastStatus || {};
+    $('aboutWeb').textContent = s.webVersion || '-';
+    $('aboutRuntime').textContent = s.runtime || '-';
+    $('aboutCore').textContent = (s.coreType || '-') + (s.coreRunning ? ' · 运行中' : ' · 已停止');
+  } catch (e) {
+    const s = lastStatus || {};
+    $('aboutWeb').textContent = s.webVersion || '-';
+    $('aboutRuntime').textContent = s.runtime || '-';
+    $('aboutCore').textContent = (s.coreType || '-') + (s.coreRunning ? ' · 运行中' : ' · 已停止');
+  }
 }
 
 /* ---------- 事件绑定 ---------- */
@@ -683,6 +1495,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
     if (btn.dataset.action === 'about') switchView('about');
+    if (btn.dataset.action === 'settings') switchView('settings');
     if (btn.dataset.action === 'logout') doLogout();
   });
   document.addEventListener('click', closeMenus);
@@ -698,26 +1511,25 @@ document.addEventListener('DOMContentLoaded', () => {
     a.addEventListener('click', () => switchView(a.dataset.view));
   });
 
-  on('refreshBtn', 'click', () => { loadStatus(); loadSubscriptions(); loadProfiles(); toast('已刷新'); });
+  on('refreshBtn', 'click', () => { loadStatus(); toast('已刷新'); });
   on('refreshProfilesBtn', 'click', () => { loadProfiles(); toast('已刷新'); });
 
-  on('startCore', 'click', async () => {
+  on('coreStartBtn', 'click', async () => {
     try { await api('/api/core/start', { method: 'POST' }); toast('已启动'); loadStatus(); }
     catch (e) { toast('启动失败：' + e.message); }
   });
-  on('stopCore', 'click', async () => {
+  on('coreStopBtn', 'click', async () => {
     try { await api('/api/core/stop', { method: 'POST' }); toast('已停止'); loadStatus(); }
     catch (e) { toast('停止失败：' + e.message); }
   });
-  on('restartCore', 'click', async () => {
+  on('coreRestartBtn', 'click', async () => {
     try { await api('/api/core/restart', { method: 'POST' }); toast('已重启'); loadStatus(); }
     catch (e) { toast('重启失败：' + e.message); }
   });
 
-  /* 订阅事件 */
+  /* 订阅 */
   on('addSubBtn', 'click', () => subModal(null));
   on('updateAllSubs', 'click', updateAllSubscriptions);
-  on('dashUpdateSubs', 'click', updateAllSubscriptions);
   on('subBody', 'click', (e) => {
     const btn = e.target.closest('button[data-sub-action]');
     if (!btn) return;
@@ -730,25 +1542,92 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btn.dataset.subAction === 'delete') deleteSubscription(id);
   });
 
-  /* 节点事件 */
+  /* 节点 */
   on('importProfilesBtn', 'click', openImportModal);
-  on('dashImport', 'click', openImportModal);
-  on('profileBody', 'click', (e) => {
+  on('testLatencyAll', 'click', () => runBatch('Realping'));
+  on('speedTestAll', 'click', () => runBatch('Speedtest'));
+  on('deleteInvalid', 'click', deleteInvalidProfiles);
+  on('stopTestBtn', 'click', stopTest);
+  on('profileList', 'click', (e) => {
     const btn = e.target.closest('button[data-prof-action]');
     if (!btn) return;
     const id = btn.dataset.id;
     const action = btn.dataset.profAction;
     if (action === 'select') selectProfile(id);
     if (action === 'latency') testLatency(id);
+    if (action === 'speed') testSpeed(id);
     if (action === 'edit') editProfile(id);
     if (action === 'delete') deleteProfile(id);
   });
+  on('groupSelect', 'change', (e) => switchGroup(e.target.value));
+  on('profileSearch', 'input', (e) => { profileSearch = e.target.value; renderProfiles(); });
+  on('profileSort', 'change', (e) => { profileSortMode = e.target.value; renderProfiles(); });
 
-  /* 日志事件 */
+  /* 设置 */
+  on('saveSettings', 'click', saveSettings);
+  on('resetSettings', 'click', resetSettings);
+
+  const grid = $('settingsGrid');
+  if (grid) {
+    grid.addEventListener('input', (e) => {
+      const el = e.target.closest('[data-k]');
+      if (!el || el.tagName === 'SELECT' || el.type === 'checkbox') return;
+      const v = el.type === 'number' ? (el.value === '' ? '' : Number(el.value)) : el.value;
+      setS(el.dataset.k, v);
+      markDirty();
+    });
+    grid.addEventListener('change', (e) => {
+      const ct = e.target.closest('[data-ct]');
+      if (ct) {
+        const i = Number(ct.dataset.ct);
+        if (settingsState.coreTypes[i]) {
+          settingsState.coreTypes[i].coreType = ct.value;
+          markDirty();
+        }
+        return;
+      }
+      const el = e.target.closest('[data-k]');
+      if (!el) return;
+      let v;
+      if (el.type === 'checkbox') v = el.checked;
+      else if (el.type === 'number') v = el.value === '' ? '' : Number(el.value);
+      else v = el.value;
+      if (el.dataset.k.endsWith('Sel')) {
+        const base = el.dataset.k.slice(0, -3);
+        setS(el.dataset.k, v);
+        if (v !== '__manual__') setS(base, v);
+        markDirty();
+        renderSettings();
+        return;
+      }
+      setS(el.dataset.k, v);
+      markDirty();
+      if (el.dataset.k === 'inbound.second') renderSettings();
+    });
+    grid.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-chip]');
+      if (chip) {
+        const k = chip.dataset.chip;
+        const v = chip.dataset.val;
+        const arr = (getS(k) || []).slice();
+        const i = arr.indexOf(v);
+        if (i >= 0) arr.splice(i, 1); else arr.push(v);
+        setS(k, arr);
+        markDirty();
+        renderSettings();
+        return;
+      }
+      const wd = e.target.closest('[data-wd-action]');
+      if (wd) { webdavAction(wd.dataset.wdAction); return; }
+      if (e.target.closest('[data-nav="https"]')) switchView('https');
+    });
+  }
+
+  /* 日志 */
   on('refreshLogsBtn', 'click', loadLogs);
   on('clearLogsBtn', 'click', clearLogs);
 
-  /* 弹窗事件 */
+  /* 弹窗 */
   on('modalClose', 'click', closeModal);
   on('modalCancel', 'click', closeModal);
   on('modalOk', 'click', submitModal);
@@ -780,12 +1659,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const msg = (e && e.message) ? e.message : '页面脚本异常';
     showAlert('页面脚本异常：' + msg);
   });
-
-  setInterval(() => {
-    if (token && !$('appView').classList.contains('hidden') && !$('view-dashboard').classList.contains('hidden')) {
-      loadStatus();
-    }
-  }, 15000);
 
   (async () => {
     if (token) {

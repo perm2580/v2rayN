@@ -140,6 +140,8 @@ public static class WebApiEndpoints
         app.MapGet("/api/settings", async (V2rayRuntime runtime) => ApiReplies.Ok(await runtime.GetSettingsAsync(), "settings.loaded"));
         app.MapPut("/api/settings/apply", async (SettingsApplyInput input, V2rayRuntime runtime) =>
             ApiReplies.Operation(await runtime.ApplySettingsAsync(input)));
+        app.MapPost("/api/settings/reset", async (V2rayRuntime runtime) =>
+            ApiReplies.Operation(await runtime.ResetSettingsAsync()));
         app.MapPut("/api/settings/inbound", async (InboundSettingsInput input, V2rayRuntime runtime) =>
             ApiReplies.Operation(await runtime.UpdateInboundSettingsAsync(input)));
         app.MapPut("/api/settings/core", async (CoreSettingsInput input, V2rayRuntime runtime) =>

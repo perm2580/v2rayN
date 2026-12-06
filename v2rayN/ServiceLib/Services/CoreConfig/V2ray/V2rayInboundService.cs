@@ -168,6 +168,21 @@ public partial class CoreConfigV2rayService
         inbound.sniffing.destOverride = inItem.DestOverride;
         inbound.sniffing.routeOnly = inItem.RouteOnly;
 
+        if (protocol == EInboundProtocol.socks2
+            && inItem.SecondLocalPortUserName.IsNotEmpty()
+            && inItem.SecondLocalPortPassword.IsNotEmpty())
+        {
+            inbound.settings.auth = "password";
+            inbound.settings.accounts =
+            [
+                new()
+                {
+                    user = inItem.SecondLocalPortUserName,
+                    pass = inItem.SecondLocalPortPassword,
+                },
+            ];
+        }
+
         if (_config.SimpleDNSItem.FakeIP == true)
         {
             // Ensure destOverride contains "fakedns" if FakeIP is enabled

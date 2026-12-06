@@ -34,6 +34,8 @@ public class InItem
     public string User { get; set; }
     public string Pass { get; set; }
     public bool SecondLocalPortEnabled { get; set; }
+    public string SecondLocalPortUserName { get; set; }
+    public string SecondLocalPortPassword { get; set; }
 }
 
 public class KcpItem

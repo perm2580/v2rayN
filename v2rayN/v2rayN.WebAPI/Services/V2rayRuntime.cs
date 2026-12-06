@@ -270,6 +270,7 @@ public sealed partial class V2rayRuntime(
         var defaultProfile = await ConfigTextHandler.GetDefaultServer();
         await _mutations.RunAsync(() => EnsureConfigSaveSucceededAsync(() => ConfigTextHandler.SaveConfig()), cancellationToken);
         await ProfileExManager.Instance.Init();
+        await AssignMissingProfileSortsAsync();
         await CertPemManager.Instance.Init(Config);
         // The Web frontend owns its runtime and rejects generated launch contexts that enable TUN.
         await CoreManager.Instance.Init(Config, OnCoreMessageAsync);
@@ -1110,7 +1111,7 @@ public sealed partial class V2rayRuntime(
             return OperationView.Fail("speedtest_invalid_profile", ApiMessageKeys.SpeedTestInvalidProfile);
         }
 
-        return await StartSpeedTestAsync(new SpeedTestRequest(ESpeedActionType.Tcping, [profileId]), CancellationToken.None);
+        return await StartSpeedTestAsync(new SpeedTestRequest(ESpeedActionType.Realping, [profileId]), CancellationToken.None);
     }
 
     public OperationView StopLatencyTests()
