@@ -372,27 +372,50 @@ function intervalLabel(min) {
   return m + ' 分钟';
 }
 
+function updateTimeParts(value) {
+  const ts = Number(value || 0);
+  if (!ts) return { date: '—', time: '' };
+  const d = new Date(ts * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  return {
+    date: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()),
+    time: pad(d.getHours()) + ':' + pad(d.getMinutes()),
+  };
+}
+
 async function loadSubscriptions() {
-  const body = $('subBody');
+  const list = $('subList');
   const empty = $('subEmpty');
-  body.innerHTML = '<tr><td colspan="5" class="muted">加载中…</td></tr>';
+  if (!list) return;
+  list.innerHTML = '<div class="muted" style="padding:8px">加载中…</div>';
   try {
     const res = await api('/api/subscriptions');
     subsCache = (res.data || []).filter((s) => s.id !== 'local');
     empty.classList.toggle('hidden', subsCache.length > 0);
-    body.innerHTML = subsCache.map((s) =>
-      '<tr>' +
-      '<td class="name-cell">' + escapeHtml(s.remarks || s.id) + '</td>' +
-      '<td class="url-cell mono" title="' + escapeHtml(s.url) + '">' + escapeHtml(s.url) + '</td>' +
-      '<td>' + escapeHtml(intervalLabel(s.autoUpdateInterval)) + '</td>' +
-      '<td>' + (s.enabled ? '<span class="badge ok">启用</span>' : '<span class="badge warn">停用</span>') + '</td>' +
-      '<td class="actions-cell"><span class="cell-actions">' +
-      '<button class="sm ghost" data-sub-action="update" data-id="' + escapeHtml(s.id) + '">更新</button>' +
-      '<button class="sm" data-sub-action="edit" data-id="' + escapeHtml(s.id) + '">编辑</button>' +
-      '<button class="sm danger" data-sub-action="delete" data-id="' + escapeHtml(s.id) + '">删除</button>' +
-      '</span></td></tr>').join('');
+    list.innerHTML = subsCache.map((s) => {
+      const localMode = !s.url;
+      const time = updateTimeParts(s.updateTime);
+      return '<article class="sub-card">' +
+        '<div class="card-top">' +
+        '<div class="card-name">' + escapeHtml(s.remarks || s.id) + '</div>' +
+        '<span class="badge' + (localMode ? '' : ' ok') + '">' + (localMode ? '本地模式' : '在线订阅') + '</span>' +
+        '</div>' +
+        '<div class="sub-url mono">' + escapeHtml(localMode ? '本地模式：不参与在线更新，作为独立订阅使用' : s.url) + '</div>' +
+        '<div class="sub-metrics">' +
+        '<div class="sm-item"><div class="k">自动更新</div><div class="v">' +
+        (localMode ? '不更新' : escapeHtml(intervalLabel(s.autoUpdateInterval))) + '</div></div>' +
+        '<div class="sm-item"><div class="k">上次更新</div><div class="v">' +
+        '<span class="time">' + escapeHtml(time.date) + '</span>' +
+        '<span class="time">' + escapeHtml(time.time) + '</span></div></div>' +
+        '</div>' +
+        '<div class="card-actions">' +
+        (localMode ? '' : '<button class="sm ghost" data-sub-action="update" data-id="' + escapeHtml(s.id) + '">更新</button>') +
+        '<button class="sm" data-sub-action="edit" data-id="' + escapeHtml(s.id) + '">编辑</button>' +
+        '<button class="sm danger" data-sub-action="delete" data-id="' + escapeHtml(s.id) + '">删除</button>' +
+        '</div></article>';
+    }).join('');
   } catch (e) {
-    body.innerHTML = '';
+    list.innerHTML = '';
     empty.classList.remove('hidden');
     empty.textContent = '订阅加载失败：' + e.message;
   }
@@ -404,7 +427,8 @@ function subModal(s) {
     '<div class="field"><label for="f_remarks">名称</label>' +
     '<input id="f_remarks" placeholder="例如：机场 A" value="' + escapeHtml(editing ? s.remarks : '') + '"></div>' +
     '<div class="field"><label for="f_url">订阅链接</label>' +
-    '<input id="f_url" placeholder="https://..." value="' + escapeHtml(editing ? s.url : '') + '"></div>' +
+    '<input id="f_url" placeholder="留空则创建本地模式订阅" value="' + escapeHtml(editing ? s.url : '') + '">' +
+    '<p class="note" style="margin:6px 0 0">留空表示「本地模式」：作为独立订阅使用，不参与在线更新。</p></div>' +
     '<div class="field"><label for="f_memo">备注（可选）</label>' +
     '<input id="f_memo" value="' + escapeHtml(editing ? (s.memo || '') : '') + '"></div>',
     editing ? '保存' : '添加',
@@ -413,7 +437,6 @@ function subModal(s) {
       const url = $('f_url').value.trim();
       const memo = $('f_memo').value.trim();
       if (!remarks) { toast('请填写名称'); return false; }
-      if (!url) { toast('请填写订阅链接'); return false; }
       if (editing) {
         const payload = Object.assign({}, {
           remarks: remarks,
@@ -440,12 +463,12 @@ function subModal(s) {
           method: 'POST',
           body: { remarks: remarks, url: url, memo: memo || null, enabled: true },
         });
-        toast('订阅已添加，正在拉取节点…');
+        toast(url ? '订阅已添加，正在拉取节点…' : '已添加本地模式订阅');
         const newId = r && r.data && (r.data.id || (r.data.data && r.data.data.id));
-        if (newId) triggerSubUpdate(newId);
+        if (newId && url) triggerSubUpdate(newId);
       }
       loadSubscriptions();
-      if (!editing) setTimeout(() => { loadProfiles(); loadStatus(); loadSubscriptions(); }, 5000);
+      if (!editing && url) setTimeout(() => { loadProfiles(); loadStatus(); loadSubscriptions(); }, 5000);
     });
 }
 
@@ -504,34 +527,62 @@ async function changeProfileGroup(id) {
   }
 }
 
-async function loadProfiles() {
-  const body = $('profileBody');
+let selectedProfileId = null;
+
+function visibleProfiles() {
+  const q = (($('profileSearch') && $('profileSearch').value) || '').trim().toLowerCase();
+  let list = profilesCache.filter((p) =>
+    !q || (p.remarks || '').toLowerCase().includes(q) || (p.address || '').toLowerCase().includes(q));
+  const sort = ($('profileSort') && $('profileSort').value) || 'default';
+  if (sort === 'delay') {
+    list = list.slice().sort((a, b) => (a.delay > 0 ? a.delay : 1e12) - (b.delay > 0 ? b.delay : 1e12));
+  } else if (sort === 'speed') {
+    list = list.slice().sort((a, b) => Number(b.speed || 0) - Number(a.speed || 0));
+  }
+  return list;
+}
+
+function renderProfiles() {
+  const wrap = $('profileCards');
   const empty = $('profileEmpty');
-  body.innerHTML = '<tr><td colspan="9" class="muted">加载中…</td></tr>';
+  if (!wrap) return;
+  const list = visibleProfiles();
+  empty.classList.toggle('hidden', list.length > 0);
+  empty.textContent = profilesCache.length ? '没有匹配的节点' : '还没有节点。请先在「订阅」中添加订阅并更新，或使用「导入节点」粘贴分享链接。';
+  wrap.innerHTML = list.map((p) => {
+    const selected = selectedProfileId === p.indexId;
+    const speed = Number(p.speed || 0) > 0 ? Number(p.speed).toFixed(2) + ' MB/s' : '—';
+    return '<article class="profile-card' + (selected ? ' selected' : '') + (p.isCurrent ? ' current' : '') +
+      '" data-prof-card="' + escapeHtml(p.indexId) + '">' +
+      '<div class="card-top"><span class="proto">' + escapeHtml(p.protocol || 'node') + '</span>' +
+      (p.isCurrent ? '<span class="badge ok" style="margin-left:auto">使用中</span>' : '') + '</div>' +
+      '<div class="card-name">' + escapeHtml(p.remarks || p.indexId) + '</div>' +
+      '<div class="card-addr mono">' + escapeHtml(p.address || '') +
+      (p.port ? ':' + escapeHtml(p.port) : '') + '</div>' +
+      '<div class="metrics">' +
+      '<div class="metric"><div class="k">出口 IP</div><div class="v" title="' +
+      escapeHtml(p.ipInfo || '') + '">' + escapeHtml(p.ipInfo || '—') + '</div></div>' +
+      '<div class="metric"><div class="k">下载速度</div><div class="v">' + escapeHtml(speed) + '</div></div>' +
+      '<div class="metric"><div class="k">延迟</div><div class="v">' + escapeHtml(delayLabel(p)) + '</div></div>' +
+      '</div>' +
+      '<div class="card-actions">' +
+      (p.isCurrent ? '' : '<button class="sm primary" data-prof-action="select" data-id="' + escapeHtml(p.indexId) + '">使用</button>') +
+      '<button class="sm ghost" data-prof-action="latency" data-id="' + escapeHtml(p.indexId) + '">测延迟</button>' +
+      '<button class="sm" data-prof-action="edit" data-id="' + escapeHtml(p.indexId) + '">编辑</button>' +
+      '<button class="sm danger" data-prof-action="delete" data-id="' + escapeHtml(p.indexId) + '">删除</button>' +
+      '</div></article>';
+  }).join('');
+}
+
+async function loadProfiles() {
   try {
     const res = await api('/api/profiles');
     profilesCache = res.data || [];
-    empty.classList.toggle('hidden', profilesCache.length > 0);
-    body.innerHTML = profilesCache.map((p) =>
-      '<tr>' +
-      '<td class="name-cell">' + escapeHtml(p.remarks || p.indexId) + '</td>' +
-      '<td class="mono">' + escapeHtml(p.protocol || '-') + '</td>' +
-      '<td class="mono">' + escapeHtml(p.address || '-') + '</td>' +
-      '<td class="mono">' + escapeHtml(p.port || '-') + '</td>' +
-      '<td>' + escapeHtml(p.subscriptionName || '-') + '</td>' +
-      '<td class="mono">' + escapeHtml(p.ipInfo || '—') + '</td>' +
-      '<td class="mono">' + escapeHtml(delayLabel(p)) + '</td>' +
-      '<td>' + (p.isCurrent ? '<span class="badge ok">当前</span>' : '<span class="muted">-</span>') + '</td>' +
-      '<td class="actions-cell"><span class="cell-actions">' +
-      (p.isCurrent ? '' : '<button class="sm primary" data-prof-action="select" data-id="' + escapeHtml(p.indexId) + '">使用</button>') +
-      '<button class="sm ghost" data-prof-action="latency" data-id="' + escapeHtml(p.indexId) + '">测速</button>' +
-      '<button class="sm" data-prof-action="edit" data-id="' + escapeHtml(p.indexId) + '">编辑</button>' +
-      '<button class="sm danger" data-prof-action="delete" data-id="' + escapeHtml(p.indexId) + '">删除</button>' +
-      '</span></td></tr>').join('');
+    renderProfiles();
   } catch (e) {
-    body.innerHTML = '';
-    empty.classList.remove('hidden');
-    empty.textContent = '节点加载失败：' + e.message;
+    $('profileCards').innerHTML = '';
+    $('profileEmpty').classList.remove('hidden');
+    $('profileEmpty').textContent = '节点加载失败：' + e.message;
   }
 }
 
@@ -945,7 +996,7 @@ document.addEventListener('DOMContentLoaded', () => {
   on('addSubBtn', 'click', () => subModal(null));
   on('updateAllSubs', 'click', updateAllSubscriptions);
   on('dashUpdateSubs', 'click', updateAllSubscriptions);
-  on('subBody', 'click', (e) => {
+  on('subList', 'click', (e) => {
     const btn = e.target.closest('button[data-sub-action]');
     if (!btn) return;
     const id = btn.dataset.id;
@@ -960,15 +1011,24 @@ document.addEventListener('DOMContentLoaded', () => {
   /* 节点事件 */
   on('importProfilesBtn', 'click', openImportModal);
   on('dashImport', 'click', openImportModal);
-  on('profileBody', 'click', (e) => {
+  on('profileSearch', 'input', renderProfiles);
+  on('profileSort', 'change', renderProfiles);
+  on('profileCards', 'click', (e) => {
     const btn = e.target.closest('button[data-prof-action]');
-    if (!btn) return;
-    const id = btn.dataset.id;
-    const action = btn.dataset.profAction;
-    if (action === 'select') selectProfile(id);
-    if (action === 'latency') testLatency(id);
-    if (action === 'edit') editProfile(id);
-    if (action === 'delete') deleteProfile(id);
+    if (btn) {
+      const id = btn.dataset.id;
+      const action = btn.dataset.profAction;
+      if (action === 'select') selectProfile(id);
+      if (action === 'latency') testLatency(id);
+      if (action === 'edit') editProfile(id);
+      if (action === 'delete') deleteProfile(id);
+      return;
+    }
+    const card = e.target.closest('[data-prof-card]');
+    if (card) {
+      selectedProfileId = selectedProfileId === card.dataset.profCard ? null : card.dataset.profCard;
+      renderProfiles();
+    }
   });
 
   /* 日志事件 */
