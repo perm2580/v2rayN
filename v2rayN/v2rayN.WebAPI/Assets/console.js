@@ -706,6 +706,7 @@ function profileEditHtml(item, opts) {
   const securities = opts.streamSecurityTypes || ['', 'tls', 'reality'];
   const fingerprints = opts.fingerprints || ['chrome', 'firefox', 'safari', 'random', 'randomized', 'edge'];
   const flows = opts.flows || ['xtls-rprx-vision'];
+  const grpcModes = opts.grpcModes || ['gun', 'multi'];
   const vmessSecurities = opts.vmessSecurities || ['auto', 'aes-128-gcm', 'chacha20-poly1305', 'none'];
   const proto = jsonObject(item.protoExtra);
   const transport = jsonObject(item.transportExtra);
@@ -714,29 +715,34 @@ function profileEditHtml(item, opts) {
     <div class="edit-section">
       <div class="edit-section-head">基础</div>
       <div class="form-grid">
-        <div class="field"><label for="f_remark">名称</label><input id="f_remark" value="${escapeHtml(item.remarks || '')}"></div>
+        <div class="field"><label for="f_remark">别名 (remarks)</label><input id="f_remark" value="${escapeHtml(item.remarks || '')}"></div>
         <div class="field"><label>协议</label><input disabled value="${escapeHtml(String(item.configType || '').toUpperCase())}"></div>
-        <div class="field"><label for="f_address">地址</label><input id="f_address" value="${escapeHtml(item.address || '')}"></div>
-        <div class="field"><label for="f_port">端口</label><input id="f_port" type="number" min="1" max="65535" value="${escapeHtml(item.port || '')}"></div>
-        <div class="field"><label for="f_password">密码 / ID</label><input id="f_password" value="${escapeHtml(item.password || '')}"></div>
+        <div class="field"><label for="f_address">地址 (address)</label><input id="f_address" value="${escapeHtml(item.address || '')}"></div>
+        <div class="field"><label for="f_port">端口 (port)</label><input id="f_port" type="number" min="1" max="65535" value="${escapeHtml(item.port || '')}"></div>
+        <div class="field"><label for="f_password">密码 / 用户 ID (id)</label><input id="f_password" value="${escapeHtml(item.password || '')}"></div>
         <div class="field"><label for="f_username">用户名</label><input id="f_username" value="${escapeHtml(item.username || '')}"></div>
       </div>
     </div>
     <div class="edit-section">
-      <div class="edit-section-head">传输</div>
+      <div class="edit-section-head">底层传输</div>
       <div class="form-grid">
-        <div class="field"><label for="f_network">传输方式</label><select id="f_network">${selectOptions(networks, item.network || 'tcp')}</select></div>
-        <div class="field"><label for="f_security">传输安全</label><select id="f_security">${selectOptions(securities, item.streamSecurity || '', '无')}</select></div>
+        <div class="field"><label for="f_network">传输协议 (network)</label><select id="f_network">${selectOptions(networks, item.network || 'tcp')}</select></div>
+        <div class="field"><label for="f_security">传输层安全 (TLS)</label><select id="f_security">${selectOptions(securities, item.streamSecurity || '', '无')}</select></div>
         <div class="field"><label for="f_sni">SNI</label><input id="f_sni" value="${escapeHtml(item.sni || '')}"></div>
         <div class="field"><label for="f_alpn">ALPN</label><input id="f_alpn" value="${escapeHtml(item.alpn || '')}" placeholder="h2,http/1.1"></div>
-        <div class="field"><label for="f_fingerprint">指纹</label><select id="f_fingerprint">${selectOptions(fingerprints, item.fingerprint || '', '默认')}</select></div>
+        <div class="field"><label for="f_fingerprint">指纹 (Fingerprint)</label><select id="f_fingerprint">${selectOptions(fingerprints, item.fingerprint || '', '默认')}</select></div>
         <div class="field" id="f_hostField"><label for="f_host">Host / 伪装域名</label><input id="f_host" value="${escapeHtml(jsonGet(transport, 'Host'))}"></div>
         <div class="field" id="f_pathField"><label for="f_path">路径 Path</label><input id="f_path" value="${escapeHtml(jsonGet(transport, 'Path'))}"></div>
-        <div class="field" id="f_grpcField"><label for="f_grpcServiceName">gRPC 服务名</label><input id="f_grpcServiceName" value="${escapeHtml(jsonGet(transport, 'GrpcServiceName'))}"></div>
+        <div class="field" id="f_grpcAuthorityField"><label for="f_grpcAuthority">gRPC Authority</label><input id="f_grpcAuthority" value="${escapeHtml(jsonGet(transport, 'GrpcAuthority') || jsonGet(transport, 'Host'))}"></div>
+        <div class="field" id="f_grpcField"><label for="f_grpcServiceName">gRPC serviceName</label><input id="f_grpcServiceName" value="${escapeHtml(jsonGet(transport, 'GrpcServiceName'))}"></div>
+        <div class="field" id="f_grpcModeField"><label for="f_grpcMode">gRPC 模式</label><select id="f_grpcMode">${selectOptions(grpcModes, jsonGet(transport, 'GrpcMode'), '默认')}</select></div>
       </div>
     </div>
     <div class="edit-section hidden" id="f_flowSection">
-      <div class="field"><label for="f_flow">Flow</label><select id="f_flow">${selectOptions(flows, jsonGet(proto, 'Flow'), '无')}</select></div>
+      <div class="form-grid">
+        <div class="field"><label for="f_flow">流控 (flow)</label><select id="f_flow">${selectOptions(flows, jsonGet(proto, 'Flow'), '无')}</select></div>
+        <div class="field"><label for="f_vlessEncryption">加密方式 (encryption)</label><input id="f_vlessEncryption" value="${escapeHtml(jsonGet(proto, 'VlessEncryption') || 'none')}" placeholder="none"></div>
+      </div>
     </div>
     <div class="edit-section hidden" id="f_ssSection">
       <div class="field"><label for="f_ssMethod">加密方式</label><input id="f_ssMethod" value="${escapeHtml(jsonGet(proto, 'SsMethod'))}" placeholder="aes-256-gcm"></div>
@@ -766,14 +772,19 @@ function profileEditHtml(item, opts) {
         <button type="button" class="sm ghost" data-cert-action="chain">获取证书链</button>
         <span class="badge" id="f_certState">${item.cert ? '已设置证书' : '未设置证书'}</span>
       </div>
-      <div class="field"><label for="f_verifyPeerCertByName">验证证书名称（可选，逗号分隔）</label><input id="f_verifyPeerCertByName" value="${escapeHtml(item.verifyPeerCertByName || '')}"></div>
-      <div class="field"><label for="f_cert">证书 PEM</label><textarea id="f_cert" placeholder="-----BEGIN CERTIFICATE-----">${escapeHtml(item.cert || '')}</textarea></div>
+      <div class="field"><label for="f_echConfigList">EchConfigList</label><input id="f_echConfigList" value="${escapeHtml(item.echConfigList || '')}"></div>
+      <div class="field"><label for="f_verifyPeerCertByName">Verify Peer Cert By Name（可选，逗号分隔）</label><input id="f_verifyPeerCertByName" value="${escapeHtml(item.verifyPeerCertByName || '')}"></div>
+      <div class="field"><label for="f_cert">固定证书 PEM</label><textarea id="f_cert" placeholder="-----BEGIN CERTIFICATE-----">${escapeHtml(item.cert || '')}</textarea></div>
       <div class="field"><label for="f_certSha">证书 SHA256（保存时自动计算）</label><input id="f_certSha" class="mono" readonly value="${escapeHtml(item.certSha || '')}"></div>
+    </div>
+    <div class="edit-section">
+      <div class="edit-section-head">高级</div>
+      <div class="field"><label for="f_finalmask">Finalmask（JSON，可留空）</label><textarea id="f_finalmask" class="mono" placeholder='{"tcp":[{"type":"fragment"}]}'>${escapeHtml(item.finalmask || '')}</textarea></div>
     </div>
     <div class="edit-section">
       <label class="check-row">
         <input type="checkbox" id="f_muxEnabled"${item.muxEnabled === true ? ' checked' : ''}>
-        <span class="check-text"><strong>启用 Mux 多路复用</strong><small>部分协议或内核组合不支持，按需开启。</small></span>
+        <span class="check-text"><strong>开启 Mux 多路复用</strong><small>部分协议或内核组合不支持，按需开启。</small></span>
       </label>
     </div>`;
 }
@@ -791,9 +802,11 @@ function syncProfileEditor(configType) {
   show('f_flowSection', configType === 'vless');
   show('f_ssSection', configType === 'shadowsocks');
   show('f_vmessSection', configType === 'vmess');
-  show('f_hostField', isWebLike || network === 'grpc' || network === 'h2' || network === 'http');
+  show('f_hostField', isWebLike || network === 'h2' || network === 'http');
   show('f_pathField', isWebLike || network === 'h2' || network === 'http');
   show('f_grpcField', network === 'grpc');
+  show('f_grpcAuthorityField', network === 'grpc');
+  show('f_grpcModeField', network === 'grpc');
 }
 
 function attachProfileEditor(configType) {
@@ -879,6 +892,7 @@ async function editProfile(id) {
         item.cert = inputValue('f_cert');
         item.certSha = inputValue('f_certSha');
         item.verifyPeerCertByName = inputValue('f_verifyPeerCertByName');
+        item.echConfigList = inputValue('f_echConfigList');
       }
       if (item.streamSecurity === 'reality') {
         item.publicKey = inputValue('f_publicKey');
@@ -886,22 +900,38 @@ async function editProfile(id) {
         item.spiderX = inputValue('f_spiderX');
       }
 
+      const finalmask = inputValue('f_finalmask');
+      if (finalmask) {
+        try {
+          JSON.parse(finalmask);
+        } catch (e) {
+          toast('Finalmask 必须是有效的 JSON');
+          return false;
+        }
+      }
+      item.finalmask = finalmask;
+
       const proto = jsonObject(item.protoExtra);
       const transport = jsonObject(item.transportExtra);
-      if (configType === 'vless') jsonSet(proto, 'Flow', inputValue('f_flow'));
+      if (configType === 'vless') {
+        jsonSet(proto, 'Flow', inputValue('f_flow'));
+        jsonSet(proto, 'VlessEncryption', inputValue('f_vlessEncryption'));
+      }
       if (configType === 'shadowsocks') jsonSet(proto, 'SsMethod', inputValue('f_ssMethod'));
       if (configType === 'vmess') {
         jsonSet(proto, 'VmessSecurity', inputValue('f_vmessSecurity'));
         jsonSet(proto, 'AlterId', inputValue('f_alterId'));
       }
-      if (['ws', 'httpupgrade', 'xhttp', 'splithttp', 'raw', 'grpc', 'h2', 'http'].includes(item.network)) {
+      if (['ws', 'httpupgrade', 'xhttp', 'splithttp', 'raw', 'h2', 'http'].includes(item.network)) {
         jsonSet(transport, 'Host', inputValue('f_host'));
       }
       if (['ws', 'httpupgrade', 'xhttp', 'splithttp', 'raw', 'h2', 'http'].includes(item.network)) {
         jsonSet(transport, 'Path', inputValue('f_path'));
       }
       if (item.network === 'grpc') {
+        jsonSet(transport, 'GrpcAuthority', inputValue('f_grpcAuthority'));
         jsonSet(transport, 'GrpcServiceName', inputValue('f_grpcServiceName'));
+        jsonSet(transport, 'GrpcMode', inputValue('f_grpcMode'));
       }
       item.protoExtra = JSON.stringify(proto);
       item.transportExtra = JSON.stringify(transport);
