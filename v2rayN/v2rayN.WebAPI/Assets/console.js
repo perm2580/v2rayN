@@ -20,6 +20,9 @@ let profileSearch = '';
 let testState = null;
 let httpsInfo = null;
 let invalidIds = new Set();
+let routingProfiles = [];
+let proxyMode = 'rule';
+let lastRuleRoutingId = localStorage.getItem('v2nd_rule_routing') || '';
 const INVALID_KEY = 'v2nd_invalid_ids';
 try {
   (JSON.parse(localStorage.getItem(INVALID_KEY) || '[]') || []).forEach((id) => invalidIds.add(String(id)));
@@ -223,7 +226,7 @@ const VIEWS = ['dashboard', 'subscriptions', 'profiles', 'logs', 'settings', 'ht
 async function enterApp() {
   $('loginView').classList.add('hidden');
   $('appView').classList.remove('hidden');
-  await Promise.all([loadStatus(), loadSubscriptions(), loadGroups(), loadGroupsAndProfiles(), loadSettings(), loadHttps()]);
+  await Promise.all([loadStatus(), loadSubscriptions(), loadGroups(), loadGroupsAndProfiles(), loadSettings(), loadHttps(), loadRoutingModes()]);
 }
 
 function switchView(name) {
@@ -237,10 +240,10 @@ function switchView(name) {
   document.body.classList.remove('nav-open');
   closeMenus();
   window.scrollTo(0, 0);
-  if (name === 'dashboard') loadStatus();
+  if (name === 'dashboard') { loadStatus(); loadRoutingModes(); }
   if (name === 'subscriptions') loadSubscriptions();
   if (name === 'profiles') { loadGroups(); loadProfiles(); }
-  if (name === 'settings') loadSettings();
+  if (name === 'settings') { loadSettings(); loadRoutingModes(); }
   if (name === 'https') loadHttps();
   if (name === 'about') { loadAbout(); loadWebdav(); }
   if (name === 'logs') { loadLogs(); startLogsTimer(); } else { stopLogsTimer(); }
@@ -296,10 +299,117 @@ async function submitModal() {
 
 const STAT_ICONS = {
   node: '<circle cx="12" cy="12" r="2.8"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>',
+  ip: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.6 5.5 3.6 8.5S14.4 18.4 12 20.5M12 3.5C9.6 6.1 8.4 9 8.4 12s1.2 5.9 3.6 8.5"/>',
   sub: '<rect x="4" y="4" width="16" height="5" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/>',
   traffic: '<path d="M8 7l4-4 4 4M12 3v10M16 17l-4 4-4-4M12 21V11"/>',
   port: '<rect x="3.5" y="8.5" width="17" height="7" rx="2"/><path d="M8 15.5v4M16 15.5v4"/>'
 };
+
+function findGlobalRouting() {
+  return routingProfiles.find((p) => /全局|global/i.test(String(p.remarks || ''))) || null;
+}
+
+function findRuleRouting() {
+  const global = findGlobalRouting();
+  const isRule = (p) => !global || p.id !== global.id;
+  return routingProfiles.find((p) => p.id === lastRuleRoutingId && isRule(p)) ||
+    routingProfiles.find((p) => p.enabled && isRule(p)) ||
+    routingProfiles.find(isRule) || null;
+}
+
+function renderModeButtons() {
+  const global = findGlobalRouting();
+  const rule = findRuleRouting();
+  const set = (btn, mode, enabled) => {
+    if (!btn) return;
+    btn.disabled = !enabled;
+    btn.classList.toggle('primary', proxyMode === mode && enabled);
+    btn.classList.toggle('ghost', !(proxyMode === mode && enabled));
+    btn.title = enabled ? '' : (mode === 'global' ? '未找到全局路由配置' : '未找到规则路由配置');
+  };
+  set($('modeRuleBtn'), 'rule', !!rule);
+  set($('modeGlobalBtn'), 'global', !!global);
+  document.querySelectorAll('.mode-switch [data-mode]').forEach((btn) => {
+    set(btn, btn.dataset.mode, btn.dataset.mode === 'global' ? !!global : !!rule);
+  });
+}
+
+async function loadRoutingModes() {
+  try {
+    const res = await api('/api/settings/routing-profiles');
+    routingProfiles = res.data || [];
+    const active = routingProfiles.find((p) => p.isActive);
+    const global = findGlobalRouting();
+    if (active && global && active.id === global.id) {
+      proxyMode = 'global';
+    } else {
+      proxyMode = 'rule';
+      if (active) {
+        lastRuleRoutingId = active.id;
+        try { localStorage.setItem('v2nd_rule_routing', active.id); } catch (e) { /* ignore */ }
+      }
+    }
+    renderModeButtons();
+  } catch (e) { /* 非关键 */ }
+}
+
+async function setProxyMode(mode) {
+  if (proxyMode === mode) return;
+  const target = mode === 'global' ? findGlobalRouting() : findRuleRouting();
+  if (!target) {
+    toast(mode === 'global' ? '未找到全局路由配置' : '未找到规则路由配置');
+    return;
+  }
+  try {
+    await api('/api/settings/routing-profiles/' + encodeURIComponent(target.id) + '/activate', { method: 'POST' });
+    proxyMode = mode;
+    if (mode === 'rule') {
+      lastRuleRoutingId = target.id;
+      try { localStorage.setItem('v2nd_rule_routing', target.id); } catch (e) { /* ignore */ }
+    }
+    renderModeButtons();
+    toast(mode === 'global' ? '已切换全局模式' : '已切换规则模式');
+    setTimeout(() => loadStatus(), 300);
+  } catch (e) {
+    toast('切换失败：' + e.message);
+  }
+}
+
+function renderDashboardStats(s) {
+  const grid = $('statGrid');
+  if (!grid || !s) return;
+  const running = !!s.coreRunning;
+  const traffic = s.traffic || {};
+  const listeners = s.listeners || [];
+  const mainListener = listeners.find((l) => l.name === 'local') || listeners[0];
+  const current = profilesCache.find((p) => p.indexId === s.currentProfileId) || profilesCache.find((p) => p.isCurrent);
+  const exitIp = current ? formatIp(current.ipInfo) : '—';
+  grid.innerHTML = [
+    statCard({
+      icon: 'node', k: '当前节点',
+      v: s.currentProfileName || '未选择',
+      sub: running ? ('内核 ' + (s.coreType || '-') + ' · 运行中') : '内核已停止',
+      tone: running ? 'ok' : 'warn'
+    }),
+    statCard({
+      icon: 'ip', k: '出口 IP',
+      v: exitIp,
+      sub: current ? (current.ipInfo ? '当前节点出口' : '尚未获取出口 IP') : '未选择节点',
+      tone: current && current.ipInfo ? 'ok' : 'warn'
+    }),
+    statCard({
+      icon: 'traffic', k: '上传 / 下载',
+      v: '↑ ' + fmtBytes(traffic.proxyUp) + '  ↓ ' + fmtBytes(traffic.proxyDown),
+      sub: '本次运行累计'
+    }),
+    statCard({
+      icon: 'port', k: '监听端口',
+      v: String(listeners.length || 0) + (listeners.length ? ' 个' : ''),
+      sub: mainListener ? ((mainListener.listenAddress || '') + ':' + (mainListener.port || '')) : '暂无监听信息',
+      tone: listeners.some((l) => l.listening) ? 'ok' : 'warn'
+    })
+  ].join('');
+}
 
 function statCard(o) {
   return '<article class="stat ' + (o.tone || '') + '">' +
@@ -350,28 +460,8 @@ async function loadStatus() {
     $('coreStartBtn').disabled = running;
     $('coreStopBtn').disabled = !running;
 
-    const traffic = s.traffic || {};
+    renderDashboardStats(s);
     const listeners = s.listeners || [];
-    const mainListener = listeners.find((l) => l.name === 'local') || listeners[0];
-    $('statGrid').innerHTML = [
-      statCard({
-        icon: 'node', k: '当前节点',
-        v: s.currentProfileName || '未选择',
-        sub: running ? ('内核 ' + (s.coreType || '-') + ' · 运行中') : '内核已停止',
-        tone: running ? 'ok' : 'warn'
-      }),
-      statCard({
-        icon: 'traffic', k: '上传 / 下载',
-        v: '↑ ' + fmtBytes(traffic.proxyUp) + '  ↓ ' + fmtBytes(traffic.proxyDown),
-        sub: '本次运行累计'
-      }),
-      statCard({
-        icon: 'port', k: '监听端口',
-        v: String(listeners.length || 0) + (listeners.length ? ' 个' : ''),
-        sub: mainListener ? ((mainListener.listenAddress || '') + ':' + (mainListener.port || '')) : '暂无监听信息',
-        tone: listeners.some((l) => l.listening) ? 'ok' : 'warn'
-      })
-    ].join('');
 
     const dashWeb = $('dashWeb');
     if (dashWeb) dashWeb.textContent = s.webVersion || '-';
@@ -408,20 +498,22 @@ async function loadSubscriptions() {
   body.innerHTML = '<tr><td colspan="4" class="muted">加载中…</td></tr>';
   try {
     const res = await api('/api/subscriptions');
-    subsCache = res.data || [];
+    subsCache = (res.data || []).slice().sort((a, b) => (b.id === 'local') - (a.id === 'local'));
     empty.classList.toggle('hidden', subsCache.length > 0);
     body.innerHTML = subsCache.map((s) => {
       const t = formatUpdateTime(s.updateTime);
+      const isLocal = s.id === 'local';
       return '<tr>' +
-        '<td class="name-cell">' + escapeHtml(s.remarks || s.id) + '</td>' +
-        '<td class="url-cell mono" title="' + escapeHtml(s.url) + '">' + escapeHtml(s.url) + '</td>' +
+        '<td class="name-cell">' + escapeHtml(s.remarks || (isLocal ? '本地订阅' : s.id)) + '</td>' +
+        '<td class="url-cell mono" title="' + escapeHtml(isLocal ? '本地节点' : s.url) + '">' +
+          (isLocal ? '<span class="badge">本地节点</span>' : escapeHtml(s.url)) + '</td>' +
         '<td class="time-cell"><span class="time-label">上次更新</span>' +
           '<span class="time-date">' + escapeHtml(t.date) + '</span>' +
           '<span class="time-time">' + escapeHtml(t.time) + '</span></td>' +
         '<td class="actions-cell"><span class="cell-actions">' +
-        '<button class="sm ghost" data-sub-action="update" data-id="' + escapeHtml(s.id) + '">更新</button>' +
+        (isLocal ? '' : '<button class="sm ghost" data-sub-action="update" data-id="' + escapeHtml(s.id) + '">更新</button>') +
         '<button class="sm" data-sub-action="edit" data-id="' + escapeHtml(s.id) + '">编辑</button>' +
-        '<button class="sm danger" data-sub-action="delete" data-id="' + escapeHtml(s.id) + '">删除</button>' +
+        (isLocal ? '' : '<button class="sm danger" data-sub-action="delete" data-id="' + escapeHtml(s.id) + '">删除</button>') +
         '</span></td></tr>';
     }).join('');
   } catch (e) {
@@ -433,22 +525,25 @@ async function loadSubscriptions() {
 
 function subModal(s) {
   const editing = !!s;
+  const isLocal = editing && s.id === 'local';
   openModal(editing ? '编辑订阅' : '添加订阅',
     '<div class="field"><label for="f_remarks">名称</label>' +
     '<input id="f_remarks" placeholder="例如：机场 A" value="' + escapeHtml(editing ? s.remarks : '') + '"></div>' +
-    '<div class="field"><label for="f_url">订阅链接</label>' +
-    '<input id="f_url" placeholder="https://..." value="' + escapeHtml(editing ? s.url : '') + '"></div>' +
+    (isLocal ? '' : '<div class="field"><label for="f_url">订阅链接</label>' +
+    '<input id="f_url" placeholder="https://..." value="' + escapeHtml(editing ? s.url : '') + '"></div>') +
     '<div class="field"><label for="f_memo">备注（可选）</label>' +
     '<input id="f_memo" value="' + escapeHtml(editing ? (s.memo || '') : '') + '"></div>',
     editing ? '保存' : '添加',
     async () => {
       const remarks = $('f_remarks').value.trim();
-      const url = $('f_url').value.trim();
+      const url = isLocal ? '' : $('f_url').value.trim();
       const memo = $('f_memo').value.trim();
       if (!remarks) { toast('请填写名称'); return false; }
-      if (!url) { toast('请填写订阅链接'); return false; }
+      if (!isLocal && !url) { toast('请填写订阅链接'); return false; }
       if (editing) {
-        const payload = Object.assign({}, s, { remarks: remarks, url: url, memo: memo });
+        const payload = isLocal
+          ? Object.assign({}, s, { remarks: remarks, memo: memo })
+          : Object.assign({}, s, { remarks: remarks, url: url, memo: memo });
         await api('/api/subscriptions/' + encodeURIComponent(s.id), { method: 'PUT', body: payload });
         toast('订阅已保存');
       } else {
@@ -466,6 +561,7 @@ function subModal(s) {
 }
 
 async function triggerSubUpdate(id) {
+  if (id === 'local') return;
   try {
     await api('/api/subscriptions/' + encodeURIComponent(id) + '/update', { method: 'POST' });
     setTimeout(() => { loadProfiles(); loadGroups(); loadStatus(); loadSubscriptions(); }, 5000);
@@ -485,6 +581,7 @@ async function updateAllSubscriptions() {
 }
 
 async function deleteSubscription(id) {
+  if (id === 'local') { toast('本地订阅不可删除'); return; }
   const s = subsCache.find((x) => x.id === id);
   if (!confirm('删除订阅「' + (s ? s.remarks : id) + '」？')) return;
   try {
@@ -518,8 +615,7 @@ function delayText(d) {
 function formatIp(ip) {
   if (!ip) return '—';
   const m = /^([A-Za-z]{2})\s+(.+)$/.exec(ip);
-  if (m) return '(' + m[1].toUpperCase() + ') ' + m[2];
-  return ip;
+  return m ? m[2] : ip;
 }
 
 function speedText(v) {
@@ -557,8 +653,10 @@ async function loadProfiles() {
   try {
     const res = await api('/api/profiles');
     profilesCache = res.data || [];
-    profileSeqMap = new Map();
-    profilesCache.forEach((p, i) => profileSeqMap.set(p.indexId, i + 1));
+    profilesCache.forEach((p) => {
+      if (!profileSeqMap.has(p.indexId)) profileSeqMap.set(p.indexId, profileSeqMap.size + 1);
+    });
+    if (lastStatus) renderDashboardStats(lastStatus);
     invalidIds.forEach((id) => {
       const p = profilesCache.find((x) => x.indexId === id);
       if (!p || p.delay >= 0) invalidIds.delete(id);
@@ -626,6 +724,7 @@ function profileCardHtml(p) {
           '<span class="badge ' + delayTone + '">' + escapeHtml(delay) + '</span>' +
         '</div>' +
         '<div class="p-actions">' +
+          '<span class="p-ip" title="出口 IP">' + escapeHtml(ip) + '</span>' +
           (p.isCurrent ? '' : '<button class="sm primary" data-prof-action="select" data-id="' + escapeHtml(p.indexId) + '">使用</button>') +
           '<button class="sm ghost act-ico" data-prof-action="latency" data-id="' + escapeHtml(p.indexId) + '" title="测延迟" aria-label="测延迟">' +
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 5 13h6l-1 9 9-12h-6l1-8Z"/></svg></button>' +
@@ -637,9 +736,7 @@ function profileCardHtml(p) {
       '</div>' +
     '</div>' +
     '<div class="p-metrics">' +
-      '<span class="m"><span class="k">出口 IP</span><b>' + escapeHtml(ip) + '</b></span>' +
       '<span class="m"><span class="k">下载速度</span><b>' + escapeHtml(speed) + '</b></span>' +
-      '<span class="m"><span class="k">延迟</span><b>' + escapeHtml(delay) + '</b></span>' +
     '</div>' +
     '</article>';
 }
@@ -672,7 +769,7 @@ function openImportModal() {
       if (!content) { toast('请粘贴内容'); return false; }
       await api('/api/profiles/import', {
         method: 'POST',
-        body: { content: content, subscriptionId: null, isSubscription: false },
+        body: { content: content, subscriptionId: 'local', isSubscription: false },
       });
       toast('导入完成');
       loadProfiles();
@@ -1052,8 +1149,7 @@ function settingsSelect(k, label, opts, labels) {
 function urlLabel(u) {
   try {
     const x = new URL(u);
-    const p = x.pathname.length > 22 ? x.pathname.slice(0, 22) + '…' : x.pathname;
-    return x.host + p;
+    return x.host + x.pathname + x.search;
   } catch (e) { return u; }
 }
 
@@ -1166,6 +1262,10 @@ function renderSettings() {
     '<p class="card-note">部分参数仅对 Xray 或 sing-box 生效，切换内核后按实际支持情况应用。</p>'));
 
   col2.push(card('路由与 DNS', 'ROUTING',
+    '<div class="mode-switch" style="margin-bottom:12px">' +
+      '<button type="button" class="sm ' + (proxyMode === 'rule' ? 'primary' : 'ghost') + '" data-mode="rule">规则模式</button>' +
+      '<button type="button" class="sm ' + (proxyMode === 'global' ? 'primary' : 'ghost') + '" data-mode="global">全局模式</button>' +
+    '</div>' +
     '<div class="grid2">' +
       settingsSelect('routing.xray', 'Xray 域名策略', o.xrayStrategies, null) +
       settingsSelect('routing.sbox', 'sing-box 域名策略', o.sboxStrategies, null) +
@@ -1529,6 +1629,8 @@ document.addEventListener('DOMContentLoaded', () => {
     try { await api('/api/core/restart', { method: 'POST' }); toast('已重启'); loadStatus(); }
     catch (e) { toast('重启失败：' + e.message); }
   });
+  on('modeRuleBtn', 'click', () => setProxyMode('rule'));
+  on('modeGlobalBtn', 'click', () => setProxyMode('global'));
 
   /* 订阅 */
   on('addSubBtn', 'click', () => subModal(null));
@@ -1608,6 +1710,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (el.dataset.k === 'inbound.second') renderSettings();
     });
     grid.addEventListener('click', (e) => {
+      const modeBtn = e.target.closest('[data-mode]');
+      if (modeBtn) { setProxyMode(modeBtn.dataset.mode); return; }
       const chip = e.target.closest('[data-chip]');
       if (chip) {
         const k = chip.dataset.chip;

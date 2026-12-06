@@ -4,31 +4,13 @@
 
 ---
 
-## 🏷️ 版本号规则
+## 🏷️ 版本号
 
 ```
-<上游源码版本号>-<YYYYMMDD>.<序号>
+<源代码版本号>-<YYYYMMDD>.<当天序号>
 ```
 
-| 字段 | 来源 | 示例 |
-|------|------|------|
-| 上游源码版本号 | `git describe --tags` | `8.0.3` |
-| 日期 | 构建当天 | `20261205` |
-| 序号 | 同一天内第几次构建 | `1` |
-
-**完整示例**：`8.0.3-20261205.1` 表示上游 v8.0.3 的代码，2026-12-05 第一次 Docker 构建。
-
-构建时通过 Containerfile ARG 传入：
-
-```bash
-docker build \
-  --build-arg SOURCE_VERSION=8.0.3 \
-  --build-arg BUILD_VERSION=8.0.3-20261205.1 \
-  -f v2rayN/v2rayN.WebAPI/Containerfile \
-  .
-```
-
-容器启动日志会打印版本号，镜像 LABEL 里也会写入。
+当天按北京时间（Asia/Shanghai）计算，每天 00:00 从 1 重新开始。
 
 ---
 

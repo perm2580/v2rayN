@@ -27,6 +27,7 @@ public sealed partial class V2rayRuntime(
     private readonly RuntimeMutationGate _mutations = new();
     private readonly SemaphoreSlim _coreGate = new(1, 1);
     private readonly SemaphoreSlim _regionalPresetGate = new(1, 1);
+    private const string LocalSubscriptionId = "local";
     private readonly SemaphoreSlim _coreMonitorGate = new(1, 1);
     private readonly Lock _subscriptionGate = new();
     private readonly Lock _speedtestGate = new();
@@ -257,6 +258,21 @@ public sealed partial class V2rayRuntime(
         // run even when a restored Desktop database already has routing rows.
         await ConfigDbHandler.InitBuiltinRouting();
         _ = await ConfigDbHandler.GetDefaultRouting();
+        await _mutations.RunAsync(async () =>
+        {
+            if (await ConfigDbQuery.GetSubItem(LocalSubscriptionId) is null)
+            {
+                await ConfigDbHandler.AddSubItem(new SubItem
+                {
+                    Id = LocalSubscriptionId,
+                    Remarks = "本地订阅",
+                    Url = string.Empty,
+                    Enabled = false,
+                    AutoUpdateInterval = 0,
+                    Sort = -1,
+                });
+            }
+        }, cancellationToken);
         var restoredSubscriptions = await ConfigDbQuery.SubItems() ?? [];
         var normalizedSubIndexId = NormalizeSelectedSubscriptionId(
             Config.SubIndexId,
@@ -426,7 +442,11 @@ public sealed partial class V2rayRuntime(
     public async Task<IReadOnlyList<SubscriptionView>> GetSubscriptionsAsync()
     {
         var items = await ConfigDbQuery.SubItems() ?? [];
-        return items.Select(ToSubscriptionView).ToArray();
+        return items
+            .OrderByDescending(item => item.Id == LocalSubscriptionId)
+            .ThenBy(item => item.Sort)
+            .Select(ToSubscriptionView)
+            .ToArray();
     }
 
     public async Task<SubscriptionMutationResult> AddSubscriptionAsync(SubscriptionInput input)
@@ -466,6 +486,13 @@ public sealed partial class V2rayRuntime(
 
             var item = ToSubItem(input, existing);
             item.Id = id;
+            if (id == LocalSubscriptionId)
+            {
+                item.Url = existing.Url;
+                item.Enabled = existing.Enabled;
+                item.AutoUpdateInterval = existing.AutoUpdateInterval;
+                item.UpdateTime = existing.UpdateTime;
+            }
             var result = await ConfigDbHandler.AddSubItem(item);
             if (result != 0)
             {
@@ -481,6 +508,11 @@ public sealed partial class V2rayRuntime(
 
     public async Task<OperationView> DeleteSubscriptionAsync(string id)
     {
+        if (id == LocalSubscriptionId)
+        {
+            return OperationView.Fail("subscription_local_locked", "本地订阅不可删除");
+        }
+
         var subscription = await ConfigDbQuery.GetSubItem(id);
         if (subscription is null)
         {
@@ -518,6 +550,11 @@ public sealed partial class V2rayRuntime(
 
     private Task? StartSubscriptionUpdateTask(string id, bool useProxy, CancellationToken operationToken)
     {
+        if (id == LocalSubscriptionId)
+        {
+            return null;
+        }
+
         lock (_subscriptionGate)
         {
             var hasConflictingUpdate = _subscriptionTasks.Any(pair =>

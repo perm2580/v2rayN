@@ -9,7 +9,7 @@
 :root{
   --bg:#f4f6fb;--panel:#ffffff;--panel2:#f7f9fc;--panel3:#eef2f9;
   --line:#e6ebf2;--line2:#d7dfea;
-  --text:#1b2333;--muted:#64708a;--muted2:#8a94a8;
+  --text:#1b2333;--muted:#4f5b73;--muted2:#626d84;
   --accent:#2f6bff;--accent2:#1d4ed8;--accent-soft:#eaf1ff;
   --ok:#16a34a;--ok-soft:#e8f7ee;--warn:#d97706;--warn-soft:#fdf3e3;--err:#dc2626;--err-soft:#fdecec;
   --radius:16px;--shadow:0 10px 30px rgba(24,39,75,.07);--shadow-sm:0 1px 2px rgba(24,39,75,.05);
@@ -18,7 +18,7 @@
 html[data-theme="dark"]{
   --bg:#0e1117;--panel:#161b23;--panel2:#1b212b;--panel3:#232b37;
   --line:#252d3a;--line2:#334052;
-  --text:#e8eef8;--muted:#9aa6ba;--muted2:#6f7a8d;
+  --text:#e8eef8;--muted:#b8c3d4;--muted2:#9aa6b9;
   --accent:#4f8cff;--accent2:#8fb4ff;--accent-soft:#1b2740;
   --ok:#37d399;--ok-soft:#163426;--warn:#f3b33d;--warn-soft:#3a3020;--err:#ff6161;--err-soft:#3a2226;
   --shadow:0 14px 36px rgba(0,0,0,.4);--shadow-sm:0 1px 2px rgba(0,0,0,.3);
@@ -141,6 +141,13 @@ main{flex:1;min-width:0;padding:24px;max-width:1180px;width:100%;margin:0 auto}
 /* ---------- dashboard cards ---------- */
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
 .stats.stats-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.stats.stats-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mode-switch{display:flex;gap:6px;align-items:center}
+.panel-head .mode-switch{margin-left:auto}
+.mode-switch button{padding:5px 9px;font-size:11.5px;border-radius:7px}
+.core-act{width:34px;height:34px;padding:0;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow-sm);color:var(--muted)}
+.core-act:hover{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.core-act svg{width:17px;height:17px}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;
   box-shadow:var(--shadow-sm);position:relative;overflow:hidden}
 .stat .stat-top{display:flex;align-items:center;gap:9px;margin-bottom:12px}
@@ -174,7 +181,7 @@ main{flex:1;min-width:0;padding:24px;max-width:1180px;width:100%;margin:0 auto}
 .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-th{color:var(--muted2);font-weight:500;font-size:11.5px;text-transform:uppercase;letter-spacing:.5px}
+th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.5px}
 tr:last-child td{border-bottom:0}
 tbody tr{transition:background .12s}
 tbody tr:hover{background:var(--panel2)}
@@ -182,7 +189,7 @@ td.name-cell{white-space:normal;word-break:break-word;max-width:220px}
 td.url-cell{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 td.actions-cell{text-align:right}
 .cell-actions{display:inline-flex;gap:6px;flex-wrap:nowrap}
-#view-subscriptions th:nth-child(1),#view-subscriptions td.name-cell{width:26%;min-width:180px;max-width:340px}
+#view-subscriptions th:nth-child(1),#view-subscriptions td.name-cell{width:16%;min-width:110px;max-width:220px}
 #view-subscriptions th:nth-child(2),#view-subscriptions td.url-cell{width:46%;max-width:430px}
 #view-subscriptions td.url-cell{white-space:normal;word-break:break-all;text-align:left;vertical-align:top;overflow:visible;text-overflow:clip}
 #view-subscriptions .time-cell{vertical-align:top}
@@ -213,7 +220,8 @@ td.actions-cell{text-align:right}
 .p-proto{color:var(--accent);font-weight:650;margin-right:5px}
 .p-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto}
 .p-badges{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
-.p-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.p-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.p-ip{margin-right:auto;padding-right:10px;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
 .act-ico{padding:6px 9px;display:inline-flex;align-items:center;justify-content:center}
 .act-ico svg{width:16px;height:16px}
 .p-metrics{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}
@@ -229,6 +237,7 @@ td.actions-cell{text-align:right}
 .invalid-card .plist{gap:10px}
 
 /* ---------- settings ---------- */
+#view-settings .page-head{position:sticky;top:62px;z-index:25;background:var(--bg);padding:10px 0;margin:-10px 0 10px;border-bottom:1px solid var(--line)}
 .settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
 .settings-col{display:flex;flex-direction:column;gap:14px;min-width:0}
 .settings .card{margin:0}
@@ -333,7 +342,7 @@ a.link:hover{text-decoration:underline}
 /* ---------- responsive ---------- */
 @media(max-width:1024px){
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .stats.stats-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats.stats-3,.stats.stats-4{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:900px){
   .settings{grid-template-columns:1fr}
@@ -345,7 +354,7 @@ a.link:hover{text-decoration:underline}
   body.nav-open #overlay{display:block}
   main{padding:16px}
   .core-pill{display:none}
-  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stats,.stats.stats-4{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .stat{padding:13px}
   .stat .stat-v{font-size:17px}
   .stat .stat-ico{width:31px;height:31px}
@@ -497,15 +506,26 @@ a.link:hover{text-decoration:underline}
         <div class="page-head">
           <div><div class="row" style="gap:9px;align-items:center"><h1>仪表盘</h1><span id="dashCoreBadge" class="badge">内核已停止</span></div><p>内核运行状态与代理概览</p></div>
           <div class="head-actions">
-            <button id="coreStartBtn" class="ghost sm">启动内核</button>
-            <button id="coreStopBtn" class="ghost sm">停止内核</button>
-            <button id="coreRestartBtn" class="ghost sm">重启内核</button>
+            <button id="coreStartBtn" class="icon-btn core-act" title="启动内核" aria-label="启动内核">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7Z"/></svg>
+            </button>
+            <button id="coreStopBtn" class="icon-btn core-act" title="停止内核" aria-label="停止内核">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="1.2"/></svg>
+            </button>
+            <button id="coreRestartBtn" class="icon-btn core-act" title="重启内核" aria-label="重启内核">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+            </button>
             <button id="refreshBtn" class="ghost sm">刷新</button>
           </div>
         </div>
-        <div class="stats stats-3" id="statGrid"></div>
+        <div class="stats stats-4" id="statGrid"></div>
         <div class="panel">
-          <div class="panel-head"><h2>运行信息</h2></div>
+          <div class="panel-head"><h2>运行信息</h2>
+            <div class="mode-switch">
+              <button id="modeRuleBtn" class="sm ghost" data-mode="rule">规则模式</button>
+              <button id="modeGlobalBtn" class="sm ghost" data-mode="global">全局模式</button>
+            </div>
+          </div>
           <div class="kv"><span class="k">Web 版本</span><span class="v mono" id="dashWeb">-</span></div>
           <div class="kv"><span class="k">运行环境</span><span class="v mono" id="dashRuntime">-</span></div>
           <div class="kv"><span class="k">当前内核</span><span class="v mono" id="dashCore">-</span></div>
@@ -536,23 +556,19 @@ a.link:hover{text-decoration:underline}
       <section id="view-profiles" class="hidden">
         <div class="page-head">
           <div>
-            <div class="title-row">
-              <h1>节点配置</h1>
-              <div class="title-actions">
-                <button id="testLatencyAll" class="ghost sm act-ico" title="测延迟" aria-label="测延迟">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 5 13h6l-1 9 9-12h-6l1-8Z"/></svg>
-                </button>
-                <button id="speedTestAll" class="primary sm act-ico" title="测速" aria-label="测速">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13.5 16 9"/><circle cx="12" cy="14" r="1.2"/></svg>
-                </button>
-                <button id="deleteInvalid" class="danger sm">删无效</button>
-              </div>
-            </div>
+            <div class="title-row"><h1>节点配置</h1></div>
             <p>选择、测延迟与测速（真实连接）</p>
           </div>
           <div class="head-actions">
-            <button id="importProfilesBtn" class="ghost">导入</button>
-            <button id="refreshProfilesBtn" class="ghost">刷新</button>
+            <button id="testLatencyAll" class="primary sm act-ico" title="测延迟" aria-label="测延迟">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 5 13h6l-1 9 9-12h-6l1-8Z"/></svg>
+            </button>
+            <button id="speedTestAll" class="primary sm act-ico" title="测速" aria-label="测速">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13.5 16 9"/><circle cx="12" cy="14" r="1.2"/></svg>
+            </button>
+            <button id="deleteInvalid" class="primary sm">删无效</button>
+            <button id="importProfilesBtn" class="primary sm">导入</button>
+            <button id="refreshProfilesBtn" class="ghost sm">刷新</button>
           </div>
         </div>
         <div class="subbar">
@@ -656,8 +672,7 @@ a.link:hover{text-decoration:underline}
           </div>
           <p class="note">
             声明：本项目基于上游 2dust/v2rayN 源码构建，遵循 GPL-3.0 许可。
-            容器化适配、端口默认值（HTTP 9777 / HTTPS 9888 / SOCKS5 9666）、
-            版本号规则（源码版本-日期.序号）及 HTTPS 配置页面为本项目附加改动。
+            容器化适配、端口默认值（HTTP 9777 / HTTPS 9888 / SOCKS5 9666）及 HTTPS 配置页面为本项目附加改动。
           </p>
         </div>
         <div class="panel" id="aboutWebdav">
