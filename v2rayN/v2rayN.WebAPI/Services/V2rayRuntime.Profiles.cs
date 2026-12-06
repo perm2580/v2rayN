@@ -1,5 +1,6 @@
 using ServiceLib.Handler.Builder;
 using ServiceLib.Handler.Fmt;
+using ServiceLib.Manager;
 using ServiceLib.Services;
 using v2rayN.WebAPI.Contracts;
 
@@ -86,11 +87,84 @@ public sealed partial class V2rayRuntime
         return OperationView.Ok(ApiMessageKeys.ProfileImported, new { imported = count });
     }
 
+    public async Task<OperationView> FetchProfileCertificateAsync(ProfileCertificateRequest request)
+    {
+        var address = request.Address?.Trim() ?? string.Empty;
+        if (address.IsNullOrEmpty() || request.Port is < 1 or > 65535)
+        {
+            return OperationView.Fail("profile_certificate_target_invalid", ApiMessageKeys.CommonInvalidInput);
+        }
+
+        var host = address.Contains(':') && !address.StartsWith('[') ? $"[{address}]" : address;
+        var target = $"{host}:{request.Port}";
+        var serverName = string.IsNullOrWhiteSpace(request.Sni) ? address.Trim('[', ']') : request.Sni.Trim();
+        var verifyNames = Utils.String2List(request.VerifyPeerCertByName) ?? [];
+
+        string pem;
+        string? error;
+        if (request.Chain)
+        {
+            var (certs, chainError) = await CertPemManager.Instance.GetCertChainPemAsync(target, serverName, verifyNames);
+            pem = CertPemManager.ConcatenatePemChain(certs);
+            error = chainError;
+        }
+        else
+        {
+            var (cert, certError) = await CertPemManager.Instance.GetCertPemAsync(target, serverName, verifyNames);
+            pem = cert ?? string.Empty;
+            error = certError;
+        }
+
+        if (!string.IsNullOrWhiteSpace(error))
+        {
+            AddLog("profile", $"Fetching certificate from {target} failed: {error}");
+            return OperationView.Fail("profile_certificate_fetch_failed", ApiMessageKeys.CommonInvalidInput,
+                new { detail = error });
+        }
+        if (pem.IsNullOrEmpty())
+        {
+            return OperationView.Fail("profile_certificate_empty", ApiMessageKeys.CommonInvalidInput,
+                new { detail = "The server did not return a certificate." });
+        }
+
+        return OperationView.Ok(ApiMessageKeys.CommonCompleted, new
+        {
+            certificatePem = pem,
+            certSha256 = ComputeCertificateSha(pem) ?? string.Empty,
+            chain = request.Chain,
+        });
+    }
+
+    private static string? ComputeCertificateSha(string certPem)
+    {
+        var certs = CertPemManager.ParsePemChain(certPem);
+        if (certs.Count == 0)
+        {
+            return null;
+        }
+
+        var values = new List<string>(certs.Count);
+        foreach (var cert in certs)
+        {
+            var sha = CertPemManager.GetCertSha256Thumbprint(cert);
+            if (sha.IsNullOrEmpty())
+            {
+                return null;
+            }
+            values.Add(sha);
+        }
+        return string.Join(',', values);
+    }
+
     public async Task<OperationView> SaveProfileAsync(ProfileItem profile, string? profileId = null)
     {
         if (profile is null)
         {
             return OperationView.Fail("profile_data_required", ApiMessageKeys.CommonInvalidInput);
+        }
+        if (!profile.Cert.IsNullOrEmpty() && ComputeCertificateSha(profile.Cert) is { } certSha)
+        {
+            profile.CertSha = certSha;
         }
 
         var isNew = string.IsNullOrWhiteSpace(profileId);

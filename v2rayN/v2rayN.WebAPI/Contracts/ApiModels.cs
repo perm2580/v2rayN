@@ -346,6 +346,13 @@ public sealed record RouteRulesUrlImportInput(bool Append = false);
 
 public sealed record ProfileExportItem(string IndexId, string Remarks, string Format, string Content);
 
+public sealed record ProfileCertificateRequest(
+    string Address,
+    int Port,
+    string? Sni = null,
+    string? VerifyPeerCertByName = null,
+    bool Chain = false);
+
 public sealed record TrafficView(long ProxyUp, long ProxyDown, long DirectUp, long DirectDown);
 
 public sealed record CoreUpdateCheckView(bool UpdateAvailable, string? Version, bool IsUpToDate = false, string? Detail = null);

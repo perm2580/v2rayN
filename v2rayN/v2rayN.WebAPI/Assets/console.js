@@ -60,6 +60,9 @@ function escapeHtml(s) {
 }
 
 function errText(data, res) {
+  if (data && data.data && typeof data.data.detail === 'string' && data.data.detail) {
+    return data.data.detail;
+  }
   if (data && (data.code || data.messageKey || data.error)) {
     return data.code || data.messageKey || data.error;
   }
@@ -230,12 +233,14 @@ function closeMenus() {
 
 let modalHandler = null;
 
-function openModal(title, bodyHtml, okText, handler) {
+function openModal(title, bodyHtml, okText, handler, wide) {
   $('modalTitle').textContent = title;
   $('modalBody').innerHTML = bodyHtml;
   $('modalOk').textContent = okText || '确定';
   $('modalOk').disabled = false;
   modalHandler = handler;
+  const card = document.querySelector('#modal .modal-card');
+  if (card) card.classList.toggle('wide', !!wide);
   $('modal').classList.remove('hidden');
 }
 
@@ -642,24 +647,270 @@ async function testLatency(id) {
   }
 }
 
+let profileEditorOptions = null;
+
+async function getProfileEditorOptions() {
+  if (profileEditorOptions) return profileEditorOptions;
+  try {
+    const res = await api('/api/editor-options');
+    profileEditorOptions = (res && res.data && res.data.profiles) || {};
+  } catch (e) {
+    profileEditorOptions = {};
+  }
+  return profileEditorOptions;
+}
+
+function inputValue(id) {
+  const el = $(id);
+  return el ? String(el.value || '').trim() : '';
+}
+
+function jsonObject(value) {
+  try {
+    const parsed = JSON.parse(value || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function jsonGet(obj, key) {
+  const found = Object.keys(obj).find((k) => k.toLowerCase() === key.toLowerCase());
+  return found ? obj[found] : '';
+}
+
+function jsonSet(obj, key, value) {
+  const found = Object.keys(obj).find((k) => k.toLowerCase() === key.toLowerCase());
+  obj[found || key] = value;
+}
+
+function selectOptions(values, selected, emptyLabel) {
+  const list = [];
+  const seen = new Set();
+  const add = (value, label) => {
+    const key = String(value == null ? '' : value);
+    if (seen.has(key)) return;
+    seen.add(key);
+    const isSelected = key === String(selected == null ? '' : selected);
+    list.push('<option value="' + escapeHtml(key) + '"' + (isSelected ? ' selected' : '') + '>' +
+      escapeHtml(label) + '</option>');
+  };
+  if (emptyLabel !== undefined) add('', emptyLabel);
+  (values || []).forEach((value) => add(value, value == null || value === '' ? (emptyLabel || '无') : value));
+  if (selected != null && selected !== '' && !seen.has(String(selected))) add(selected, selected);
+  return list.join('');
+}
+
+function profileEditHtml(item, opts) {
+  const networks = opts.networks || ['tcp', 'kcp', 'ws', 'http', 'h2', 'quic', 'grpc', 'httpupgrade', 'xhttp', 'raw'];
+  const securities = opts.streamSecurityTypes || ['', 'tls', 'reality'];
+  const fingerprints = opts.fingerprints || ['chrome', 'firefox', 'safari', 'random', 'randomized', 'edge'];
+  const flows = opts.flows || ['xtls-rprx-vision'];
+  const vmessSecurities = opts.vmessSecurities || ['auto', 'aes-128-gcm', 'chacha20-poly1305', 'none'];
+  const proto = jsonObject(item.protoExtra);
+  const transport = jsonObject(item.transportExtra);
+  const allowInsecure = String(item.allowInsecure || '').toLowerCase() === 'true';
+  return `
+    <div class="edit-section">
+      <div class="edit-section-head">基础</div>
+      <div class="form-grid">
+        <div class="field"><label for="f_remark">名称</label><input id="f_remark" value="${escapeHtml(item.remarks || '')}"></div>
+        <div class="field"><label>协议</label><input disabled value="${escapeHtml(String(item.configType || '').toUpperCase())}"></div>
+        <div class="field"><label for="f_address">地址</label><input id="f_address" value="${escapeHtml(item.address || '')}"></div>
+        <div class="field"><label for="f_port">端口</label><input id="f_port" type="number" min="1" max="65535" value="${escapeHtml(item.port || '')}"></div>
+        <div class="field"><label for="f_password">密码 / ID</label><input id="f_password" value="${escapeHtml(item.password || '')}"></div>
+        <div class="field"><label for="f_username">用户名</label><input id="f_username" value="${escapeHtml(item.username || '')}"></div>
+      </div>
+    </div>
+    <div class="edit-section">
+      <div class="edit-section-head">传输</div>
+      <div class="form-grid">
+        <div class="field"><label for="f_network">传输方式</label><select id="f_network">${selectOptions(networks, item.network || 'tcp')}</select></div>
+        <div class="field"><label for="f_security">传输安全</label><select id="f_security">${selectOptions(securities, item.streamSecurity || '', '无')}</select></div>
+        <div class="field"><label for="f_sni">SNI</label><input id="f_sni" value="${escapeHtml(item.sni || '')}"></div>
+        <div class="field"><label for="f_alpn">ALPN</label><input id="f_alpn" value="${escapeHtml(item.alpn || '')}" placeholder="h2,http/1.1"></div>
+        <div class="field"><label for="f_fingerprint">指纹</label><select id="f_fingerprint">${selectOptions(fingerprints, item.fingerprint || '', '默认')}</select></div>
+        <div class="field" id="f_hostField"><label for="f_host">Host / 伪装域名</label><input id="f_host" value="${escapeHtml(jsonGet(transport, 'Host'))}"></div>
+        <div class="field" id="f_pathField"><label for="f_path">路径 Path</label><input id="f_path" value="${escapeHtml(jsonGet(transport, 'Path'))}"></div>
+        <div class="field" id="f_grpcField"><label for="f_grpcServiceName">gRPC 服务名</label><input id="f_grpcServiceName" value="${escapeHtml(jsonGet(transport, 'GrpcServiceName'))}"></div>
+      </div>
+    </div>
+    <div class="edit-section hidden" id="f_flowSection">
+      <div class="field"><label for="f_flow">Flow</label><select id="f_flow">${selectOptions(flows, jsonGet(proto, 'Flow'), '无')}</select></div>
+    </div>
+    <div class="edit-section hidden" id="f_ssSection">
+      <div class="field"><label for="f_ssMethod">加密方式</label><input id="f_ssMethod" value="${escapeHtml(jsonGet(proto, 'SsMethod'))}" placeholder="aes-256-gcm"></div>
+    </div>
+    <div class="edit-section hidden" id="f_vmessSection">
+      <div class="form-grid">
+        <div class="field"><label for="f_vmessSecurity">VMess 加密</label><select id="f_vmessSecurity">${selectOptions(vmessSecurities, jsonGet(proto, 'VmessSecurity'), '自动')}</select></div>
+        <div class="field"><label for="f_alterId">AlterId</label><input id="f_alterId" type="number" min="0" value="${escapeHtml(jsonGet(proto, 'AlterId') || '0')}"></div>
+      </div>
+    </div>
+    <div class="edit-section hidden" id="f_realitySection">
+      <div class="edit-section-head">Reality</div>
+      <div class="form-grid">
+        <div class="field"><label for="f_publicKey">公钥 PublicKey</label><input id="f_publicKey" value="${escapeHtml(item.publicKey || '')}"></div>
+        <div class="field"><label for="f_shortId">ShortId</label><input id="f_shortId" value="${escapeHtml(item.shortId || '')}"></div>
+        <div class="field"><label for="f_spiderX">SpiderX</label><input id="f_spiderX" value="${escapeHtml(item.spiderX || '')}"></div>
+      </div>
+    </div>
+    <div class="edit-section hidden" id="f_tlsSection">
+      <div class="edit-section-head">证书</div>
+      <label class="check-row">
+        <input type="checkbox" id="f_allowInsecure"${allowInsecure ? ' checked' : ''}>
+        <span class="check-text"><strong>跳过证书验证</strong><small>对应 AllowInsecure，仅在自签证书或测试环境使用，会降低安全性。</small></span>
+      </label>
+      <div class="cert-actions">
+        <button type="button" class="sm ghost" data-cert-action="leaf">获取证书</button>
+        <button type="button" class="sm ghost" data-cert-action="chain">获取证书链</button>
+        <span class="badge" id="f_certState">${item.cert ? '已设置证书' : '未设置证书'}</span>
+      </div>
+      <div class="field"><label for="f_verifyPeerCertByName">验证证书名称（可选，逗号分隔）</label><input id="f_verifyPeerCertByName" value="${escapeHtml(item.verifyPeerCertByName || '')}"></div>
+      <div class="field"><label for="f_cert">证书 PEM</label><textarea id="f_cert" placeholder="-----BEGIN CERTIFICATE-----">${escapeHtml(item.cert || '')}</textarea></div>
+      <div class="field"><label for="f_certSha">证书 SHA256（保存时自动计算）</label><input id="f_certSha" class="mono" readonly value="${escapeHtml(item.certSha || '')}"></div>
+    </div>
+    <div class="edit-section">
+      <label class="check-row">
+        <input type="checkbox" id="f_muxEnabled"${item.muxEnabled === true ? ' checked' : ''}>
+        <span class="check-text"><strong>启用 Mux 多路复用</strong><small>部分协议或内核组合不支持，按需开启。</small></span>
+      </label>
+    </div>`;
+}
+
+function syncProfileEditor(configType) {
+  const security = inputValue('f_security');
+  const network = inputValue('f_network') || 'tcp';
+  const show = (id, visible) => {
+    const el = $(id);
+    if (el) el.classList.toggle('hidden', !visible);
+  };
+  const isWebLike = ['ws', 'httpupgrade', 'xhttp', 'splithttp', 'raw'].includes(network);
+  show('f_tlsSection', security === 'tls');
+  show('f_realitySection', security === 'reality');
+  show('f_flowSection', configType === 'vless');
+  show('f_ssSection', configType === 'shadowsocks');
+  show('f_vmessSection', configType === 'vmess');
+  show('f_hostField', isWebLike || network === 'grpc' || network === 'h2' || network === 'http');
+  show('f_pathField', isWebLike || network === 'h2' || network === 'http');
+  show('f_grpcField', network === 'grpc');
+}
+
+function attachProfileEditor(configType) {
+  syncProfileEditor(configType);
+  const onChange = () => syncProfileEditor(configType);
+  ['f_security', 'f_network'].forEach((id) => {
+    const el = $(id);
+    if (el) el.addEventListener('change', onChange);
+  });
+  document.querySelectorAll('#modalBody [data-cert-action]').forEach((btn) => {
+    btn.addEventListener('click', () => fetchProfileCertificate(btn.dataset.certAction === 'chain'));
+  });
+}
+
+async function fetchProfileCertificate(chain) {
+  const address = inputValue('f_address');
+  const port = parseInt(inputValue('f_port'), 10);
+  if (!address || !port || port < 1 || port > 65535) {
+    toast('请先填写有效的地址和端口');
+    return;
+  }
+  const buttons = document.querySelectorAll('#modalBody [data-cert-action]');
+  buttons.forEach((btn) => { btn.disabled = true; });
+  try {
+    const res = await api('/api/profiles/certificate', {
+      method: 'POST',
+      body: {
+        address: address,
+        port: port,
+        sni: inputValue('f_sni') || inputValue('f_host') || address,
+        verifyPeerCertByName: inputValue('f_verifyPeerCertByName'),
+        chain: !!chain,
+      },
+    });
+    const data = (res && res.data) || {};
+    const certEl = $('f_cert');
+    if (certEl) certEl.value = data.certificatePem || '';
+    const shaEl = $('f_certSha');
+    if (shaEl) shaEl.value = data.certSha256 || '';
+    const state = $('f_certState');
+    if (state) {
+      state.textContent = chain ? '已获取证书链' : '已获取证书';
+      state.className = 'badge ok';
+    }
+    toast(chain ? '已获取证书链' : '已获取证书');
+  } catch (e) {
+    toast('获取证书失败：' + e.message);
+  } finally {
+    buttons.forEach((btn) => { btn.disabled = false; });
+  }
+}
+
 async function editProfile(id) {
   try {
     const res = await api('/api/profiles/' + encodeURIComponent(id));
     const item = res.data || {};
-    openModal('编辑节点',
-      '<div class="field"><label for="f_remark">名称</label>' +
-      '<input id="f_remark" value="' + escapeHtml(item.remarks || '') + '"></div>' +
-      '<div class="field"><label>地址 / 端口</label>' +
-      '<input disabled value="' + escapeHtml((item.address || '') + ':' + (item.port || '')) + '"></div>',
-      '保存',
-      async () => {
-        const remarks = $('f_remark').value.trim();
-        if (!remarks) { toast('请填写名称'); return false; }
-        item.remarks = remarks;
-        await api('/api/profiles/' + encodeURIComponent(id), { method: 'PUT', body: item });
-        toast('已保存');
-        loadProfiles();
-      });
+    const opts = await getProfileEditorOptions();
+    const configType = String(item.configType || '').toLowerCase();
+    openModal('编辑节点', profileEditHtml(item, opts), '保存', async () => {
+      const remarks = inputValue('f_remark');
+      const address = inputValue('f_address');
+      const port = parseInt(inputValue('f_port'), 10);
+      if (!remarks) { toast('请填写名称'); return false; }
+      if (!address || !port || port < 1 || port > 65535) {
+        toast('请填写有效的地址和端口');
+        return false;
+      }
+
+      item.remarks = remarks;
+      item.address = address;
+      item.port = port;
+      item.password = inputValue('f_password');
+      item.username = inputValue('f_username');
+      item.network = inputValue('f_network');
+      item.streamSecurity = inputValue('f_security');
+      item.sni = inputValue('f_sni');
+      item.alpn = inputValue('f_alpn');
+      item.fingerprint = inputValue('f_fingerprint');
+      item.muxEnabled = !!($('f_muxEnabled') && $('f_muxEnabled').checked);
+
+      if (item.streamSecurity === 'tls') {
+        item.allowInsecure = ($('f_allowInsecure') && $('f_allowInsecure').checked) ? 'true' : 'false';
+        item.cert = inputValue('f_cert');
+        item.certSha = inputValue('f_certSha');
+        item.verifyPeerCertByName = inputValue('f_verifyPeerCertByName');
+      }
+      if (item.streamSecurity === 'reality') {
+        item.publicKey = inputValue('f_publicKey');
+        item.shortId = inputValue('f_shortId');
+        item.spiderX = inputValue('f_spiderX');
+      }
+
+      const proto = jsonObject(item.protoExtra);
+      const transport = jsonObject(item.transportExtra);
+      if (configType === 'vless') jsonSet(proto, 'Flow', inputValue('f_flow'));
+      if (configType === 'shadowsocks') jsonSet(proto, 'SsMethod', inputValue('f_ssMethod'));
+      if (configType === 'vmess') {
+        jsonSet(proto, 'VmessSecurity', inputValue('f_vmessSecurity'));
+        jsonSet(proto, 'AlterId', inputValue('f_alterId'));
+      }
+      if (['ws', 'httpupgrade', 'xhttp', 'splithttp', 'raw', 'grpc', 'h2', 'http'].includes(item.network)) {
+        jsonSet(transport, 'Host', inputValue('f_host'));
+      }
+      if (['ws', 'httpupgrade', 'xhttp', 'splithttp', 'raw', 'h2', 'http'].includes(item.network)) {
+        jsonSet(transport, 'Path', inputValue('f_path'));
+      }
+      if (item.network === 'grpc') {
+        jsonSet(transport, 'GrpcServiceName', inputValue('f_grpcServiceName'));
+      }
+      item.protoExtra = JSON.stringify(proto);
+      item.transportExtra = JSON.stringify(transport);
+
+      await api('/api/profiles/' + encodeURIComponent(id), { method: 'PUT', body: item });
+      toast('已保存');
+      loadProfiles();
+    }, true);
+    attachProfileEditor(configType);
   } catch (e) {
     toast('读取节点失败：' + e.message);
   }
