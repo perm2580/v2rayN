@@ -99,6 +99,9 @@ html[data-theme="dark"] .avatar{background:linear-gradient(145deg,#2b3b57,#23304
 .menu-panel.open{display:block}
 #bellPanel{width:min(340px,calc(100vw - 24px));max-height:calc(100vh - var(--titlebar-h) - 16px);overflow-y:auto;overscroll-behavior:contain}
 .menu-title{padding:7px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted2)}
+.notice-head{display:flex;align-items:center;justify-content:space-between;padding:7px 10px 4px}
+#notifyClear{width:auto;padding:3px 8px;font-size:11.5px;color:var(--muted2);background:transparent;border-radius:6px}
+#notifyClear:hover{color:var(--text);background:var(--panel2)}
 .menu-user{padding:6px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:6px;display:flex;flex-direction:column}
 .menu-user strong{font-size:13px}.menu-user span{font-size:11px;color:var(--muted2)}
 .menu-panel button{display:block;width:100%;text-align:left;background:transparent;padding:9px 10px;
@@ -216,9 +219,10 @@ td.actions-cell{text-align:right}
 .statline b{color:var(--text)}
 .statline .bad{color:var(--err)}
 .plist{display:flex;flex-direction:column;gap:10px}
-.pcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 15px;box-shadow:var(--shadow-sm);transition:.15s}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 15px;box-shadow:var(--shadow-sm);transition:.15s;cursor:pointer}
 .pcard:hover{border-color:var(--line2);box-shadow:0 6px 18px rgba(24,39,75,.07)}
 .pcard.current{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.pcard.selected{background:var(--accent-soft);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 18px 2px var(--accent-soft)}
 .p-top{display:flex;align-items:flex-start;gap:11px}
 .p-seq{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--muted2);background:var(--panel2);
   border:1px solid var(--line);border-radius:6px;padding:2px 6px;margin-top:2px;flex:0 0 auto}
@@ -229,6 +233,8 @@ td.actions-cell{text-align:right}
 .p-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto}
 .p-badges{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 .p-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.p-speed{margin-right:auto;padding-right:10px;font-size:11.5px;color:var(--muted2);white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.p-speed b{color:var(--text);font-weight:600}
 .p-metrics .m.ip{flex:1 1 260px;align-items:flex-start}
 .p-metrics .m.ip b{word-break:break-all;white-space:normal}
 .act-ico{padding:6px 9px;display:inline-flex;align-items:center;justify-content:center}
@@ -453,7 +459,7 @@ a.link:hover{text-decoration:underline}
           <span id="bellDot" class="badge-dot hidden"></span>
         </button>
         <div class="menu-panel" id="bellPanel">
-          <div class="menu-title">系统通知</div>
+          <div class="notice-head"><span class="menu-title" style="padding:0">系统通知</span><button id="notifyClear" type="button">清除通知</button></div>
           <div id="bellList"></div>
         </div>
       </div>
@@ -732,6 +738,6 @@ a.link:hover{text-decoration:underline}
   </svg>
 </button>
 <div id="toast" class="toast hidden"></div>
-<script src="console.js?v=21" defer></script>
+<script src="console.js?v=22" defer></script>
 </body>
 </html>

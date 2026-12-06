@@ -15,6 +15,7 @@ let settingsState = null;
 let settingsDirty = false;
 let webdavState = null;
 let profileSeqMap = new Map();
+let selectedProfileId = '';
 let profileSortMode = 'default';
 let profileSearch = '';
 let testState = null;
@@ -92,6 +93,13 @@ function setNotifyCount(n) {
   const v = Number(n);
   notifyCount = NOTIFY_COUNTS.indexOf(v) >= 0 ? v : 10;
   try { localStorage.setItem(NOTIFY_COUNT_KEY, String(notifyCount)); } catch (e) { /* ignore */ }
+  renderNotificationList();
+}
+
+function clearNotifications() {
+  notifyHistory = [];
+  notifyUnread = 0;
+  try { localStorage.removeItem(NOTIFY_KEY); } catch (e) { /* ignore */ }
   renderNotificationList();
 }
 
@@ -751,6 +759,10 @@ async function loadProfiles() {
     });
     const currentProfile = profilesCache.find((p) => p.isCurrent || (lastStatus && p.indexId === lastStatus.currentProfileId));
     if (currentProfile) currentProfileCache = currentProfile;
+    if (!selectedProfileId || !profilesCache.some((p) => p.indexId === selectedProfileId)) {
+      const sel = currentProfile || profilesCache[0];
+      selectedProfileId = sel ? sel.indexId : '';
+    }
     if (lastStatus) renderDashboardStats(lastStatus);
     invalidIds.forEach((id) => {
       const p = profilesCache.find((x) => x.indexId === id);
@@ -804,7 +816,7 @@ function profileCardHtml(p) {
   const speed = speedText(p.speed, p.speedMessage);
   const delay = delayText(p.delay);
   const delayTone = p.delay < 0 ? 'err' : (p.delay > 1200 ? 'orange' : (p.delay > 600 ? 'yellow' : (p.delay > 0 ? 'ok' : '')));
-  return '<article class="pcard' + (p.isCurrent ? ' current' : '') + '">' +
+  return '<article class="pcard' + (p.isCurrent ? ' current' : '') + (p.indexId === selectedProfileId ? ' selected' : '') + '" data-id="' + escapeHtml(p.indexId) + '">' +
     '<div class="p-top">' +
       '<span class="p-seq">' + seq + '</span>' +
       '<div class="p-title">' +
@@ -819,6 +831,7 @@ function profileCardHtml(p) {
           '<span class="badge ' + delayTone + '">' + escapeHtml(delay) + '</span>' +
         '</div>' +
         '<div class="p-actions">' +
+          '<span class="p-speed" title="下载速度：' + escapeHtml(speed) + '">下载速度：<b>' + escapeHtml(speed) + '</b></span>' +
           (p.isCurrent ? '' : '<button class="sm primary" data-prof-action="select" data-id="' + escapeHtml(p.indexId) + '">使用</button>') +
           '<button class="sm ghost act-ico" data-prof-action="latency" data-id="' + escapeHtml(p.indexId) + '" title="测延迟" aria-label="测延迟">' +
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 5 13h6l-1 9 9-12h-6l1-8Z"/></svg></button>' +
@@ -831,7 +844,6 @@ function profileCardHtml(p) {
     '</div>' +
     '<div class="p-metrics">' +
       '<span class="m ip"><span class="k">出口 IP</span><b title="' + escapeHtml(ip) + '">' + escapeHtml(ip) + '</b></span>' +
-      '<span class="m"><span class="k">下载速度</span><b title="' + escapeHtml(speed) + '">' + escapeHtml(speed) + '</b></span>' +
     '</div>' +
     '</article>';
 }
@@ -882,6 +894,7 @@ function openImportModal() {
 async function selectProfile(id) {
   try {
     await api('/api/profiles/' + encodeURIComponent(id) + '/select', { method: 'POST' });
+    selectedProfileId = id;
     toast('已切换节点');
     loadProfiles();
     loadStatus();
@@ -1814,6 +1827,10 @@ document.addEventListener('DOMContentLoaded', () => {
     notifyUnread = 0;
     renderNotificationList();
   });
+  on('notifyClear', 'click', (e) => {
+    e.stopPropagation();
+    clearNotifications();
+  });
   on('avatarBtn', 'click', (e) => { e.stopPropagation(); openMenu('userPanel'); });
   on('bellPanel', 'click', (e) => e.stopPropagation());
   on('userPanel', 'click', (e) => {
@@ -1830,6 +1847,17 @@ document.addEventListener('DOMContentLoaded', () => {
       closeMenus();
       document.body.classList.remove('nav-open');
       closeModal();
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'd' || e.key === 'D')) {
+      const el = document.activeElement;
+      const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+      const view = $('view-profiles');
+      if (typing || !view || view.classList.contains('hidden')) return;
+      if (!$('modal').classList.contains('hidden')) return;
+      if (isMobile() || window.innerWidth < window.innerHeight) return;
+      if (!selectedProfileId) return;
+      e.preventDefault();
+      editProfile(selectedProfileId);
     }
   });
 
@@ -1877,6 +1905,13 @@ document.addEventListener('DOMContentLoaded', () => {
   on('deleteInvalid', 'click', moveInvalidProfiles);
   on('stopTestBtn', 'click', stopTest);
   on('profileList', 'click', (e) => {
+    const card = e.target.closest('.pcard');
+    if (card && card.dataset.id) {
+      selectedProfileId = card.dataset.id;
+      document.querySelectorAll('#profileList .pcard').forEach((c) => {
+        c.classList.toggle('selected', c.dataset.id === selectedProfileId);
+      });
+    }
     const btn = e.target.closest('button[data-prof-action]');
     if (!btn) return;
     const id = btn.dataset.id;
