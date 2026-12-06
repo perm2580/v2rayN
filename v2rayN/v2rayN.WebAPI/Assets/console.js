@@ -715,11 +715,13 @@ function formatIpWithCountry(ip) {
   return token ? '(' + token + ') ' + rest : rest;
 }
 
-function speedText(v, message) {
+function speedText(v, message, testing) {
   const n = Number(v || 0);
   if (n > 0) return n.toFixed(2) + ' MB/s';
+  if (testing) return '测速中…';
   const m = String(message == null ? '' : message).trim();
   if (!m) return '—';
+  if (/^(测试中|testing)\s*\.{0,3}$/i.test(m)) return '失败';
   if (/^\d+(\.\d+)?$/.test(m)) return Number(m) > 0 ? Number(m).toFixed(2) + ' MB/s' : '失败';
   return m;
 }
@@ -759,9 +761,8 @@ async function loadProfiles() {
     });
     const currentProfile = profilesCache.find((p) => p.isCurrent || (lastStatus && p.indexId === lastStatus.currentProfileId));
     if (currentProfile) currentProfileCache = currentProfile;
-    if (!selectedProfileId || !profilesCache.some((p) => p.indexId === selectedProfileId)) {
-      const sel = currentProfile || profilesCache[0];
-      selectedProfileId = sel ? sel.indexId : '';
+    if (selectedProfileId && !profilesCache.some((p) => p.indexId === selectedProfileId)) {
+      selectedProfileId = '';
     }
     if (lastStatus) renderDashboardStats(lastStatus);
     invalidIds.forEach((id) => {
@@ -793,7 +794,9 @@ function visibleProfiles() {
   } else if (profileSortMode === 'speed') {
     arr = arr.slice().sort((a, b) => Number(b.speed || 0) - Number(a.speed || 0));
   }
-  return arr;
+  // 当前启用的节点始终置顶，其余保持所选排序；序号映射不变
+  const current = arr.find((p) => p.isCurrent);
+  return current ? [current].concat(arr.filter((p) => p !== current)) : arr;
 }
 
 function renderProfileStats() {
@@ -813,7 +816,8 @@ function renderProfileStats() {
 function profileCardHtml(p) {
   const seq = String(profileSeqMap.get(p.indexId) || 0).padStart(3, '0');
   const ip = formatIp(p.ipInfo);
-  const speed = speedText(p.speed, p.speedMessage);
+  const testingSpeed = !!(testState && testState.action !== 'Realping' && testState.ids.indexOf(p.indexId) >= 0);
+  const speed = speedText(p.speed, p.speedMessage, testingSpeed);
   const delay = delayText(p.delay);
   const delayTone = p.delay < 0 ? 'err' : (p.delay > 1200 ? 'orange' : (p.delay > 600 ? 'yellow' : (p.delay > 0 ? 'ok' : '')));
   return '<article class="pcard' + (p.isCurrent ? ' current' : '') + (p.indexId === selectedProfileId ? ' selected' : '') + '" data-id="' + escapeHtml(p.indexId) + '">' +
@@ -945,7 +949,7 @@ function beginTest(action, ids) {
   profilesCache.forEach((p) => {
     if (ids.indexOf(p.indexId) >= 0) baseline.set(p.indexId, testSignature(action, p));
   });
-  testState = { action: action, ids: ids, baseline: baseline, timer: null, lastOps: Date.now() };
+  testState = { action: action, ids: ids, baseline: baseline, timer: null, lastOps: Date.now(), startedAt: Date.now(), seenRunning: false };
   $('testProgress').classList.remove('hidden');
   updateTestProgress(0);
   testState.timer = setInterval(pollTest, 1600);
@@ -976,7 +980,11 @@ async function pollTest() {
   try {
     const res = await api('/api/operations');
     const ops = res.data || [];
-    if (ops.indexOf('speedtest') < 0) endTest(true);
+    if (ops.indexOf('speedtest') >= 0) {
+      testState.seenRunning = true;
+    } else if (testState.seenRunning || Date.now() - testState.startedAt > 4000) {
+      endTest(true);
+    }
   } catch (e) { /* 继续保持 */ }
 }
 
