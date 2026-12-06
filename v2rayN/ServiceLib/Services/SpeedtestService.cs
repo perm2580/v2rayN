@@ -125,7 +125,9 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
         catch (Exception ex)
         {
             Logging.SaveLog(_tag, ex);
-            _ = UpdateFunc("", ex.Message);
+            await UpdateFunc("", ex.Message);
+            await SetTestResultAsync(lstSelected.Where(it => !completedIds.ContainsKey(it.IndexId)).ToList(),
+                actionType, ex.Message.IsNullOrEmpty() ? ResUI.SpeedtestingSkip : ex.Message);
         }
     }
 
@@ -477,6 +479,8 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             catch (Exception ex)
             {
                 Logging.SaveLog(_tag, ex);
+                ProfileExManager.Instance.SetTestSpeed(it.IndexId, 0);
+                await UpdateFunc(it.IndexId, "", ex.Message.IsNullOrEmpty() ? ResUI.SpeedtestingSkip : ex.Message);
             }
             finally
             {
