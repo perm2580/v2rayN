@@ -522,7 +522,9 @@ function defaultSettings(){
                dest:['http','tls'] },
     speed: { timeout:'10', concurrency:'4',
              testUrl:'https://speed.cloudflare.com/__down?bytes=10000000',
+             testUrlSel:'https://speed.cloudflare.com/__down?bytes=10000000',
              pingUrl:'https://www.gstatic.com/generate_204',
+             pingUrlSel:'https://www.gstatic.com/generate_204',
              ipApi:'https://api.ip.sb/geoip', udpTarget:'8.8.8.8:53' },
     core: { log:true, level:'warning', fingerprint:'chrome',
             ua:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -583,13 +585,15 @@ const V = {
 function field(k, label, type, ph){
   return `<label class="setting"><span class="s-label">${label}</span><input class="ctl" data-k="${k}" type="${type || 'text'}" value="${esc(get(S,k))}" placeholder="${ph || ''}"></label>`;
 }
-let comboSeq = 0;
 function comboField(k, label, opts, ph){
-  const id = 'dl' + (++comboSeq);
+  const selKey = k + 'Sel';
+  const sel = get(S, selKey);
+  const manual = sel === '__manual__';
+  const options = opts.map(o => `<option value="${esc(o[0])}"${sel === o[0] ? ' selected' : ''}>${esc(o[1])}</option>`).join('');
   return `<label class="setting"><span class="s-label">${label}</span>
-    <input class="ctl" data-k="${k}" list="${id}" value="${esc(get(S,k))}" placeholder="${ph || '选择预设或手动输入'}">
-    <datalist id="${id}">${opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</datalist>
-  </label>`;
+    <select class="ctl" data-k="${selKey}">${options}<option value="__manual__"${manual ? ' selected' : ''}>手动输入</option></select>
+  </label>
+  ${manual ? `<label class="setting"><span class="s-label">手动输入地址</span><input class="ctl" data-k="${k}" value="${esc(get(S,k))}" placeholder="${ph || 'https://'}"></label>` : ''}`;
 }
 function selectField(k, label, opts){
   const cur = String(get(S,k));
@@ -612,10 +616,10 @@ function cardsHtml(){
   cards.push(card('入站与本地端口', 'INBOUND', `
     ${field('inbound.port','本地端口','number')}
     <div class="switches">
-      ${switchRow('inbound.second','启用第二本地端口')}
       ${switchRow('inbound.udp','UDP 转发')}
       ${switchRow('inbound.sniff','流量嗅探')}
       ${switchRow('inbound.routeOnly','仅路由（RouteOnly）')}
+      ${switchRow('inbound.second','启用第二本地端口')}
     </div>
     ${S.inbound.second ? `
     <div class="sub-panel">
@@ -756,6 +760,14 @@ document.addEventListener('change', (e) => {
   if(el.type === 'checkbox') v = el.checked;
   else if(el.type === 'number') v = el.value === '' ? '' : Number(el.value);
   else v = el.value;
+  if(el.dataset.k.endsWith('Sel')){
+    const base = el.dataset.k.slice(0, -3);
+    set(S, el.dataset.k, v);
+    if(v !== '__manual__') set(S, base, v);
+    renderAll();
+    markDirty();
+    return;
+  }
   set(S, el.dataset.k, v);
   if(el.dataset.k === 'inbound.second') renderAll();
   markDirty();
