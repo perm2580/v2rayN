@@ -335,7 +335,6 @@ async function loadStatus() {
       } catch (e) { /* 出口信息非关键 */ }
     }
     $('statGrid').innerHTML = [
-      statCard({ icon: 'core', k: '内核状态', v: running ? '运行中' : '已停止', tone: running ? 'ok' : 'warn', sub: running ? (s.coreType || '') : '点击下方按钮启动' }),
       statCard({ icon: 'node', k: '当前节点', v: s.currentProfileName || '未选择', sub: s.currentProfileName ? (s.coreType ? '内核 ' + s.coreType : '已选择节点') : '请选择节点' }),
       statCard({ icon: 'exit', k: '出口', v: exitIp || '未测', sub: exitSub, tone: exitIp ? 'ok' : '' }),
       statCard({ icon: 'port', k: '代理端口', v: proxyPort, sub: 'SOCKS / HTTP 代理' }),
