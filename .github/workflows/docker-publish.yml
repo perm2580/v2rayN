@@ -41,16 +41,12 @@ jobs:
           if [ -z "$SOURCE_VER" ]; then
             SOURCE_VER="${{ env.SOURCE_VERSION }}"
           fi
-          # 版本序号规则：
-          # - 以 Asia/Shanghai 本地自然日为准，每天 00:00 从 1 重新开始，不累计前一天。
-          # - 查询当天 0 点（换算为 UTC）之后的运行数；>= 必须编码为 %3E%3D，
-          #   否则 GitHub 会忽略过滤，导致序号跨天累计。
-          # - 序号 = 当天此前的运行数 + 1（本次运行）。
+          # 版本号 = 源代码版本号-YYYYMMDD.当天序号（Asia/Shanghai，每天 00:00 从 1 开始）
           DATE=$(TZ=Asia/Shanghai date +%Y%m%d)
           START_EPOCH=$(TZ=Asia/Shanghai date -d 'today 00:00' +%s)
           DATE_ISO=$(date -u -d "@${START_EPOCH}" +%Y-%m-%dT%H:%M:%SZ)
-          # 用 workflow 文件名查询（显示名含空格和 & 会破坏 URL）
-          # 排除本次 run，再加 1，避免 API 尚未索引当前 run 时序号少 1。
+          # 用 workflow 文件名查询；>= 编码为 %3E%3D，避免过滤失效。
+          # 排除本次 run 后加 1，避免 API 尚未索引当前 run。
           TODAY_RUNS=$(curl -s \
             -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
             -H "Accept: application/vnd.github+json" \

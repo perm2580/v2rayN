@@ -4,32 +4,13 @@
 
 ---
 
-## 🏷️ 版本号规则
+## 🏷️ 版本号
 
 ```
-<源码版本>-<YYYYMMDD>.<序号>
+<源代码版本号>-<YYYYMMDD>.<当天序号>
 ```
 
-| 字段 | 来源/规则 | 示例 |
-|------|-----------|------|
-| 源码版本 | `v2rayN/Directory.Build.props` 的 `<Version>` | `8.0.3` |
-| 日期 | 构建当天，按 Asia/Shanghai（UTC+8）计算 | `20261206` |
-| 序号 | 当天第几次构建；每天 00:00（Asia/Shanghai）从 `1` 重新开始 | `1` |
-
-**完整示例**：`8.0.3-20261206.1` 表示源码版本 8.0.3 在 2026-12-06（北京时间）当天的第 1 次构建。
-序号只统计当天，不累计前一天。
-
-构建时通过 Containerfile ARG 传入：
-
-```bash
-docker build \
-  --build-arg SOURCE_VERSION=8.0.3 \
-  --build-arg BUILD_VERSION=8.0.3-20261206.1 \
-  -f v2rayN/v2rayN.WebAPI/Containerfile \
-  .
-```
-
-容器启动日志会打印版本号，镜像 LABEL 里也会写入。
+当天按北京时间（Asia/Shanghai）计算，每天 00:00 从 1 重新开始。
 
 ---
 
