@@ -87,12 +87,12 @@ services:
       - "9666:9666"       # SOCKS5 代理 (TCP)
       - "9666:9666/udp"   # SOCKS5 代理 (UDP)
     volumes:
-      - ./data:/data      # 用户数据目录（节点配置、订阅、备份等）
-      # - ./certs:/certs  # 可选：挂载正式 HTTPS 证书
+      - ./data:/data      #  用戶數據目錄（訂閱/配置/日誌）
+      # - ./certs:/certs  #  自定義證書（空則生成自簽名證書）#自生成目前無效
     environment:
-      - V2RAYN_WEB_API_KEY=123456          # 管理密钥（默认 123456，建议修改）
-      - V2RAYN_WEB_AUTOSTART=true          # 容器启动时自动启动 Core
-      - V2RAYN_WEB_PROXY_LISTEN_ALL=true   # SOCKS5 监听所有地址
+      - V2RAYN_WEB_API_KEY=123456          # 管理密匙（默认 123456，建议修改）
+      - V2RAYN_WEB_AUTOSTART=true          # 容器啟動時自動啟動core
+      - V2RAYN_WEB_PROXY_LISTEN_ALL=true   # SOCKS5 監聽所有地址
 ```
 
 ### 用户数据目录
