@@ -66,6 +66,13 @@ public sealed record ProfileGroupView(string Id, string Code, string? Name, stri
 
 public sealed record ProfileImportRequest(string Content, string? SubscriptionId = null, bool IsSubscription = false);
 
+public sealed record FetchCertRequest(
+    string Address,
+    int Port,
+    string? Sni = null,
+    string? VerifyPeerCertByName = null,
+    bool Chain = false);
+
 public sealed record ProfileIdsRequest(string[] ProfileIds);
 
 public sealed record ProfileExportRequest(

@@ -94,7 +94,7 @@ public class Global
     public const string XrayLocalAsset = "XRAY_LOCATION_ASSET";
     public const string XrayLocalCert = "XRAY_LOCATION_CERT";
     public const int SpeedTestPageSize = 1000;
-    public const int SpeedTestConcurrencyCountMin = 10;
+    public const int SpeedTestConcurrencyCountMin = 3;
     public const string LinuxBash = "/bin/bash";
     public const string StringTrue = "true";
     public const string StringFalse = "false";

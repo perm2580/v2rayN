@@ -103,6 +103,54 @@ public sealed partial class V2rayRuntime
         return OperationView.Ok(ApiMessageKeys.ProfileImported, new { imported = count });
     }
 
+    public async Task<OperationView> FetchCertificateAsync(FetchCertRequest request)
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.Address) || request.Port <= 0)
+        {
+            return OperationView.Fail("cert_target_invalid", ApiMessageKeys.CommonInvalidInput);
+        }
+
+        var address = request.Address.TrimEx();
+        var serverName = request.Sni.TrimEx().IsNullOrEmpty() ? address : request.Sni.TrimEx();
+        var target = $"{address}:{request.Port}";
+        var verifyNames = Utils.String2List(request.VerifyPeerCertByName);
+
+        await CertPemManager.Instance.Init(Config);
+        string? cert;
+        string? error;
+        if (request.Chain)
+        {
+            var (certs, chainError) = await CertPemManager.Instance.GetCertChainPemAsync(target, serverName, verifyNames);
+            cert = CertPemManager.ConcatenatePemChain(certs);
+            error = chainError;
+        }
+        else
+        {
+            (cert, error) = await CertPemManager.Instance.GetCertPemAsync(target, serverName, verifyNames);
+        }
+
+        if (string.IsNullOrWhiteSpace(cert))
+        {
+            return OperationView.Fail("cert_fetch_failed", ApiMessageKeys.CommonInvalidInput,
+                new { error = error ?? string.Empty });
+        }
+
+        var shaList = new List<string>();
+        foreach (var pem in CertPemManager.ParsePemChain(cert))
+        {
+            var sha = CertPemManager.GetCertSha256Thumbprint(pem);
+            if (string.IsNullOrEmpty(sha))
+            {
+                shaList.Clear();
+                break;
+            }
+            shaList.Add(sha);
+        }
+
+        return OperationView.Ok(ApiMessageKeys.CommonCompleted,
+            new { cert, certSha = string.Join(',', shaList), error = error ?? string.Empty });
+    }
+
     public async Task<OperationView> SaveProfileAsync(ProfileItem profile, string? profileId = null)
     {
         if (profile is null)

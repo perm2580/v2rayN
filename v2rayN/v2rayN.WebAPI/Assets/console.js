@@ -26,6 +26,16 @@ let proxyMode = 'rule';
 let proxyModeBusy = false;
 let lastRuleRoutingId = localStorage.getItem('v2nd_rule_routing') || '';
 const INVALID_KEY = 'v2nd_invalid_ids';
+const NOTIFY_KEY = 'v2nd_notifications';
+const NOTIFY_COUNT_KEY = 'v2nd_notify_count';
+const NOTIFY_COUNTS = [5, 10, 20, 50];
+let notifyHistory = [];
+let notifyUnread = 0;
+let notifyCount = parseInt(localStorage.getItem(NOTIFY_COUNT_KEY) || '10', 10);
+if (NOTIFY_COUNTS.indexOf(notifyCount) < 0) notifyCount = 10;
+try {
+  notifyHistory = JSON.parse(localStorage.getItem(NOTIFY_KEY) || '[]') || [];
+} catch (e) { notifyHistory = []; }
 try {
   (JSON.parse(localStorage.getItem(INVALID_KEY) || '[]') || []).forEach((id) => invalidIds.add(String(id)));
 } catch (e) { /* ignore */ }
@@ -61,6 +71,42 @@ function toast(text, ms) {
   el.classList.remove('hidden');
   clearTimeout(toast._t);
   toast._t = setTimeout(() => el.classList.add('hidden'), ms || 2800);
+  pushNotification(text);
+}
+
+function persistNotifications() {
+  try { localStorage.setItem(NOTIFY_KEY, JSON.stringify(notifyHistory.slice(0, 100))); } catch (e) { /* ignore */ }
+}
+
+function pushNotification(text) {
+  const msg = String(text == null ? '' : text).trim();
+  if (!msg) return;
+  notifyHistory.unshift({ t: Date.now(), text: msg });
+  if (notifyHistory.length > 100) notifyHistory.length = 100;
+  notifyUnread += 1;
+  persistNotifications();
+  renderNotificationList();
+}
+
+function setNotifyCount(n) {
+  const v = Number(n);
+  notifyCount = NOTIFY_COUNTS.indexOf(v) >= 0 ? v : 10;
+  try { localStorage.setItem(NOTIFY_COUNT_KEY, String(notifyCount)); } catch (e) { /* ignore */ }
+  renderNotificationList();
+}
+
+function renderNotificationList() {
+  const list = $('bellList');
+  if (!list) return;
+  const items = notifyHistory.slice(0, notifyCount);
+  list.innerHTML = items.length
+    ? items.map((n) => {
+      const time = new Date(n.t).toLocaleTimeString('zh-CN', { hour12: false });
+      return '<div class="notice"><div><div>' + escapeHtml(n.text) + '</div><div class="notice-time">' + time + '</div></div></div>';
+    }).join('')
+    : '<div class="notice">暂无通知</div>';
+  const dot = $('bellDot');
+  if (dot) dot.classList.toggle('hidden', notifyUnread === 0 || items.length === 0);
 }
 
 function showAlert(text) {
@@ -438,18 +484,8 @@ function fmtBytes(n) {
   return (n / 1099511627776).toFixed(2) + ' TB';
 }
 
-function renderNotices(s, listeners) {
-  const notices = [];
-  if (s.coreRunning) notices.push({ tone: 'ok', text: '内核运行中' + (s.coreType ? ' · ' + s.coreType : '') });
-  else notices.push({ tone: 'warn', text: '内核已停止，代理服务未生效' });
-  if (!s.currentProfileName) notices.push({ tone: 'warn', text: '尚未选择节点配置' });
-  (listeners || []).forEach((l) => {
-    if (!l.listening) notices.push({ tone: 'err', text: (l.name || '监听器') + ' 未监听 ' + (l.listenAddress || '') + ':' + (l.port || '') });
-  });
-  $('bellDot').classList.toggle('hidden', notices.length === 0);
-  $('bellList').innerHTML = notices.length
-    ? notices.map((n) => '<div class="notice ' + (n.tone === 'ok' ? '' : n.tone) + '">' + escapeHtml(n.text) + '</div>').join('')
-    : '<div class="notice">暂无通知</div>';
+function renderNotices() {
+  renderNotificationList();
 }
 
 async function loadStatus() {
@@ -814,16 +850,22 @@ function renderProfiles() {
 }
 
 function openImportModal() {
+  const groupOptions = (subsCache.length ? subsCache : [{ id: 'local', remarks: '本地订阅' }])
+    .map((s) => '<option value="' + escapeHtml(s.id) + '"' + (s.id === 'local' ? ' selected' : '') + '>' + escapeHtml(s.remarks || s.id) + '</option>')
+    .join('');
   openModal('导入节点',
+    '<div class="field"><label for="f_group">导入到分组</label>' +
+    '<select id="f_group" class="ctl">' + groupOptions + '</select></div>' +
     '<div class="field"><label for="f_content">粘贴分享链接或订阅内容</label>' +
     '<textarea id="f_content" style="min-height:180px" placeholder="支持每行一个 vmess:// / vless:// / trojan:// / ss:// 链接，或 Base64 订阅内容"></textarea></div>',
     '导入',
     async () => {
       const content = $('f_content').value.trim();
       if (!content) { toast('请粘贴内容'); return false; }
+      const groupId = $('f_group').value || 'local';
       await api('/api/profiles/import', {
         method: 'POST',
-        body: { content: content, subscriptionId: 'local', isSubscription: false },
+        body: { content: content, subscriptionId: groupId, isSubscription: false },
       });
       toast('导入完成');
       loadProfiles();
@@ -953,8 +995,17 @@ async function editProfile(id) {
     if (networks.indexOf(item.network || '') < 0 && item.network) networks.unshift(item.network);
     const securities = ['', 'tls', 'reality'];
     if (securities.indexOf(item.streamSecurity || '') < 0 && item.streamSecurity) securities.push(item.streamSecurity);
-    const protoJson = item.protoExtra ? prettyJson(item.protoExtra) : '';
     const transJson = item.transportExtra ? prettyJson(item.transportExtra) : '';
+    const protoExtra = parseJsonObject(item.protoExtra);
+    const ct = String(item.configType || '').toLowerCase();
+    const isVmess = ct === 'vmess';
+    const isVless = ct === 'vless';
+    const isSs = ct === 'shadowsocks';
+    const isSocks = ct === 'socks';
+    const isHttp = ct === 'http';
+    const isNaive = ct === 'naive';
+    const passLabel = (isVmess || isVless) ? 'ID / UUID' : '密码';
+    const sep = '<div class="form-sep"></div>';
     const body =
       (item.subid ? '<div class="warnbox"><div><b>订阅节点</b>：保存后会在下次订阅更新时被覆盖。建议只修改名称或另建节点。</div></div>' : '') +
       '<div class="fgrid">' +
@@ -962,63 +1013,117 @@ async function editProfile(id) {
         '<label class="f full"><span>地址</span><input id="e_address" value="' + escapeHtml(item.address || '') + '"></label>' +
         '<label class="f"><span>端口</span><input id="e_port" type="number" value="' + escapeHtml(item.port || '') + '"></label>' +
         '<label class="f"><span>协议</span><input value="' + escapeHtml(protocolLabel(item.configType)) + '" disabled></label>' +
-        '<label class="f"><span>密码 / UUID</span><input id="e_password" value="' + escapeHtml(item.password || '') + '"></label>' +
-        '<label class="f"><span>用户名</span><input id="e_username" value="' + escapeHtml(item.username || '') + '"></label>' +
-        '<label class="f"><span>传输网络</span><select id="e_network">' + networks.map((n) => '<option value="' + escapeHtml(n) + '"' + ((item.network || '') === n ? ' selected' : '') + '>' + escapeHtml(n || '默认') + '</option>').join('') + '</select></label>' +
-        '<label class="f"><span>传输安全</span><select id="e_security">' + securities.map((n) => '<option value="' + escapeHtml(n) + '"' + ((item.streamSecurity || '') === n ? ' selected' : '') + '>' + escapeHtml(n || '无') + '</option>').join('') + '</select></label>' +
-        '<label class="f"><span>SNI</span><input id="e_sni" value="' + escapeHtml(item.sni || '') + '"></label>' +
-        '<label class="f"><span>指纹</span><input id="e_fingerprint" value="' + escapeHtml(item.fingerprint || '') + '"></label>' +
-        '<label class="f"><span>ALPN</span><input id="e_alpn" value="' + escapeHtml(item.alpn || '') + '"></label>' +
-        '<label class="f"><span>允许不安全</span><select id="e_allowInsecure">' +
-          '<option value=""' + (!item.allowInsecure ? ' selected' : '') + '>默认</option>' +
-          '<option value="true"' + (String(item.allowInsecure) === 'true' ? ' selected' : '') + '>是</option>' +
-          '<option value="false"' + (String(item.allowInsecure) === 'false' ? ' selected' : '') + '>否</option>' +
-        '</select></label>' +
-        '<label class="f"><span>Reality 公钥</span><input id="e_publicKey" value="' + escapeHtml(item.publicKey || '') + '"></label>' +
-        '<label class="f"><span>ShortId</span><input id="e_shortId" value="' + escapeHtml(item.shortId || '') + '"></label>' +
-        '<label class="f"><span>PreSocksPort</span><input id="e_preSocks" type="number" value="' + escapeHtml(item.preSocksPort || '') + '"></label>' +
+        '<label class="f"><span>' + passLabel + '</span><input id="e_password" value="' + escapeHtml(item.password || '') + '"></label>' +
+        ((isSocks || isHttp || isNaive) ? '<label class="f"><span>用户名</span><input id="e_username" value="' + escapeHtml(item.username || '') + '"></label>' : '') +
+        (isVmess ? '<label class="f"><span>AlterId</span><input id="e_alterId" type="number" value="' + escapeHtml(item.alterId || 0) + '"></label>' +
+          '<label class="f"><span>加密方式</span><input id="e_vmessSecurity" value="' + escapeHtml(protoExtra.VmessSecurity || item.security || '') + '" placeholder="auto"></label>' : '') +
+        (isVless ? '<label class="f"><span>Flow</span><input id="e_flow" value="' + escapeHtml(protoExtra.Flow || item.flow || '') + '" placeholder="留空"></label>' +
+          '<label class="f"><span>加密</span><input id="e_vlessEncryption" value="' + escapeHtml(protoExtra.VlessEncryption || '') + '" placeholder="none"></label>' : '') +
+        (isSs ? '<label class="f"><span>加密方式</span><input id="e_ssMethod" value="' + escapeHtml(protoExtra.SsMethod || '') + '"></label>' : '') +
         '<label class="f"><span>Mux</span><select id="e_mux">' +
           '<option value=""' + (item.muxEnabled === null || item.muxEnabled === undefined ? ' selected' : '') + '>默认</option>' +
           '<option value="true"' + (item.muxEnabled === true ? ' selected' : '') + '>开启</option>' +
           '<option value="false"' + (item.muxEnabled === false ? ' selected' : '') + '>关闭</option>' +
         '</select></label>' +
+        '<label class="f"><span>PreSocksPort</span><input id="e_preSocks" type="number" value="' + escapeHtml(item.preSocksPort || '') + '"></label>' +
       '</div>' +
-      '<div class="advanced">' +
-        '<div class="sub-label" style="margin-top:0">更多设置（高级）</div>' +
-        '<label class="f full" style="margin-bottom:10px"><span>ProtoExtra（协议扩展 JSON）</span><textarea id="e_proto" spellcheck="false" placeholder="{ }">' + escapeHtml(protoJson) + '</textarea></label>' +
-        '<label class="f full"><span>TransportExtra（传输扩展 JSON）</span><textarea id="e_trans" spellcheck="false" placeholder="{ }">' + escapeHtml(transJson) + '</textarea></label>' +
-        '<p class="card-note">Flow、加密方式、WS/gRPC/KCP/XHTTP 等参数保存在以上 JSON 中，保存时会先校验 JSON 再合并到节点。</p>' +
-      '</div>';
+      sep +
+      '<div class="sub-label" style="margin-top:0">传输</div>' +
+      '<div class="fgrid">' +
+        '<label class="f"><span>传输网络</span><select id="e_network">' + networks.map((n) => '<option value="' + escapeHtml(n) + '"' + ((item.network || '') === n ? ' selected' : '') + '>' + escapeHtml(n || '默认') + '</option>').join('') + '</select></label>' +
+        '<label class="f"><span>伪装类型</span><input id="e_headerType" value="' + escapeHtml(item.headerType || '') + '" placeholder="none / srtp / utp / wechat-video"></label>' +
+        '<label class="f"><span>请求 Host</span><input id="e_requestHost" value="' + escapeHtml(item.requestHost || '') + '"></label>' +
+        '<label class="f"><span>路径</span><input id="e_path" value="' + escapeHtml(item.path || '') + '"></label>' +
+      '</div>' +
+      '<label class="f full"><span>传输扩展 TransportExtra</span><textarea id="e_trans" spellcheck="false" placeholder="{ }">' + escapeHtml(transJson) + '</textarea></label>' +
+      sep +
+      '<div class="sub-label" style="margin-top:0">传输安全</div>' +
+      '<div class="fgrid">' +
+        '<label class="f"><span>传输安全</span><select id="e_security">' + securities.map((n) => '<option value="' + escapeHtml(n) + '"' + ((item.streamSecurity || '') === n ? ' selected' : '') + '>' + escapeHtml(n || '无') + '</option>').join('') + '</select></label>' +
+        '<label class="f"><span>SNI</span><input id="e_sni" value="' + escapeHtml(item.sni || '') + '"></label>' +
+        '<label class="f"><span>指纹</span><input id="e_fingerprint" value="' + escapeHtml(item.fingerprint || '') + '"></label>' +
+        '<label class="f"><span>ALPN</span><input id="e_alpn" value="' + escapeHtml(item.alpn || '') + '"></label>' +
+        '<label class="f"><span>证书验证（允许不安全）</span><select id="e_allowInsecure">' +
+          '<option value=""' + (!item.allowInsecure ? ' selected' : '') + '>默认</option>' +
+          '<option value="true"' + (String(item.allowInsecure) === 'true' ? ' selected' : '') + '>跳过验证</option>' +
+          '<option value="false"' + (String(item.allowInsecure) === 'false' ? ' selected' : '') + '>严格验证</option>' +
+        '</select></label>' +
+        '<label class="f"><span>ECH ConfigList</span><input id="e_ech" value="' + escapeHtml(item.echConfigList || '') + '"></label>' +
+        '<label class="f"><span>验证对端证书名称</span><input id="e_verifyPeer" value="' + escapeHtml(item.verifyPeerCertByName || '') + '" placeholder="多个用逗号分隔"></label>' +
+        '<label class="f"><span>Reality 公钥</span><input id="e_publicKey" value="' + escapeHtml(item.publicKey || '') + '"></label>' +
+        '<label class="f"><span>ShortId</span><input id="e_shortId" value="' + escapeHtml(item.shortId || '') + '"></label>' +
+        '<label class="f"><span>SpiderX</span><input id="e_spiderX" value="' + escapeHtml(item.spiderX || '') + '"></label>' +
+        '<label class="f"><span>Mldsa65Verify</span><input id="e_mldsa65" value="' + escapeHtml(item.mldsa65Verify || '') + '"></label>' +
+        '<label class="f full"><span>固定证书指纹（SHA-256，多个用逗号分隔）</span><input id="e_certSha" value="' + escapeHtml(item.certSha || '') + '"></label>' +
+      '</div>' +
+      '<label class="f full"><span>固定证书（完整 PEM）</span><textarea id="e_cert" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----">' + escapeHtml(item.cert || '') + '</textarea></label>' +
+      '<div class="row" style="gap:10px;align-items:center;margin-top:8px">' +
+        '<button type="button" class="sm ghost" id="e_fetchCert">获取证书</button>' +
+        '<button type="button" class="sm ghost" id="e_fetchChain">获取证书链</button>' +
+        '<span class="card-note" id="e_certTip" style="margin:0"></span>' +
+      '</div>' +
+      '<p class="card-note">固定证书后会自动禁用“跳过证书验证”。获取证书可能因自签名证书或不可信 CA 失败。</p>';
     openModal('编辑节点', body, '保存', async () => {
       const remarks = $('e_remarks').value.trim();
       const address = $('e_address').value.trim();
       const port = clampInt($('e_port').value, 0);
       if (!remarks) { toast('请填写名称'); return false; }
       if (!address || port <= 0) { toast('请填写地址和端口'); return false; }
+      const proto = Object.assign({}, protoExtra);
+      const put = (k, v) => { if (v === '' || v == null) delete proto[k]; else proto[k] = v; };
       const payload = Object.assign({}, item, {
         remarks: remarks,
         address: address,
         port: port,
         password: $('e_password').value,
-        username: $('e_username').value,
         network: $('e_network').value,
+        headerType: $('e_headerType').value.trim(),
+        requestHost: $('e_requestHost').value.trim(),
+        path: $('e_path').value.trim(),
         streamSecurity: $('e_security').value,
         sni: $('e_sni').value.trim(),
         fingerprint: $('e_fingerprint').value.trim(),
         alpn: $('e_alpn').value.trim(),
         allowInsecure: $('e_allowInsecure').value,
+        echConfigList: $('e_ech').value.trim(),
+        verifyPeerCertByName: $('e_verifyPeer').value.trim(),
         publicKey: $('e_publicKey').value.trim(),
         shortId: $('e_shortId').value.trim(),
+        spiderX: $('e_spiderX').value.trim(),
+        mldsa65Verify: $('e_mldsa65').value.trim(),
+        certSha: $('e_certSha').value.trim(),
+        cert: $('e_cert').value.trim(),
         preSocksPort: $('e_preSocks').value ? clampInt($('e_preSocks').value, 0) : null,
         muxEnabled: $('e_mux').value === '' ? null : ($('e_mux').value === 'true'),
-        protoExtra: parseJsonOrKeep($('e_proto').value, item.protoExtra),
         transportExtra: parseJsonOrKeep($('e_trans').value, item.transportExtra),
       });
+      if (isSocks || isHttp || isNaive) payload.username = $('e_username').value;
+      if (isVmess) {
+        const alterId = clampInt($('e_alterId').value, 0);
+        const vmessSecurity = $('e_vmessSecurity').value.trim();
+        payload.alterId = alterId;
+        payload.security = vmessSecurity;
+        put('AlterId', alterId > 0 ? String(alterId) : '');
+        put('VmessSecurity', vmessSecurity);
+      }
+      if (isVless) {
+        const flow = $('e_flow').value.trim();
+        const vlessEnc = $('e_vlessEncryption').value.trim();
+        payload.flow = flow;
+        put('Flow', flow);
+        put('VlessEncryption', vlessEnc);
+      }
+      if (isSs) put('SsMethod', $('e_ssMethod').value.trim());
+      payload.protoExtra = Object.keys(proto).length ? JSON.stringify(proto) : '';
       await api('/api/profiles/' + encodeURIComponent(id), { method: 'PUT', body: payload });
       toast('已保存');
       loadProfiles();
       loadStatus();
     }, true);
+    const fetchBtn = $('e_fetchCert');
+    if (fetchBtn) fetchBtn.onclick = () => fetchCertIntoEditor(false);
+    const chainBtn = $('e_fetchChain');
+    if (chainBtn) chainBtn.onclick = () => fetchCertIntoEditor(true);
   } catch (e) {
     toast('读取节点失败：' + e.message);
   }
@@ -1026,6 +1131,45 @@ async function editProfile(id) {
 
 function prettyJson(text) {
   try { return JSON.stringify(JSON.parse(text), null, 2); } catch (e) { return text; }
+}
+
+function parseJsonObject(text) {
+  try {
+    const v = JSON.parse(text || '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+async function fetchCertIntoEditor(chain) {
+  const address = ($('e_address') ? $('e_address').value : '').trim();
+  const port = $('e_port') ? clampInt($('e_port').value, 0) : 0;
+  const tip = $('e_certTip');
+  if (!address || port <= 0) { toast('请先填写地址和端口'); return; }
+  if (tip) tip.textContent = '获取中…';
+  try {
+    const res = await api('/api/profiles/fetch-cert', {
+      method: 'POST',
+      body: {
+        address: address,
+        port: port,
+        sni: $('e_sni') ? $('e_sni').value.trim() : '',
+        verifyPeerCertByName: $('e_verifyPeer') ? $('e_verifyPeer').value.trim() : '',
+        chain: !!chain,
+      },
+    });
+    const d = (res && res.data) || {};
+    if (d.cert) {
+      if ($('e_cert')) $('e_cert').value = d.cert;
+      if (d.certSha && $('e_certSha')) $('e_certSha').value = d.certSha;
+      if (tip) tip.textContent = chain ? '已获取证书链' : '已获取证书';
+    } else if (tip) {
+      tip.textContent = d.error ? ('获取失败：' + d.error) : '获取失败';
+    }
+  } catch (e) {
+    if (tip) tip.textContent = '获取失败：' + e.message;
+  }
 }
 
 async function deleteProfile(id) {
@@ -1366,6 +1510,15 @@ function renderSettings() {
     settingsField('app.templateUrl', '路由规则模板源 URL', 'text', '留空使用内置默认') +
     '<p class="card-note">源地址留空则使用内置默认值；自动更新在后台执行。</p>'));
 
+  col2.push(card('其他设置', 'MORE',
+    '<div class="grid2">' +
+      '<label class="setting"><span class="s-label">通知数量</span>' +
+      '<select class="ctl" id="notifyCountSel">' +
+        NOTIFY_COUNTS.map((n) => '<option value="' + n + '"' + (n === notifyCount ? ' selected' : '') + '>' + n + ' 条</option>').join('') +
+      '</select></label>' +
+    '</div>' +
+    '<p class="card-note">标题栏通知面板最多显示的消息条数；消息按时间倒序排列，新的在上。</p>'));
+
   grid.innerHTML = '<div class="settings-col">' + col1.join('') + '</div>' +
     '<div class="settings-col">' + col2.join('') + '</div>';
 }
@@ -1650,7 +1803,12 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   on('overlay', 'click', () => document.body.classList.remove('nav-open'));
 
-  on('bellBtn', 'click', (e) => { e.stopPropagation(); openMenu('bellPanel'); });
+  on('bellBtn', 'click', (e) => {
+    e.stopPropagation();
+    openMenu('bellPanel');
+    notifyUnread = 0;
+    renderNotificationList();
+  });
   on('avatarBtn', 'click', (e) => { e.stopPropagation(); openMenu('userPanel'); });
   on('bellPanel', 'click', (e) => e.stopPropagation());
   on('userPanel', 'click', (e) => {
@@ -1742,6 +1900,10 @@ document.addEventListener('DOMContentLoaded', () => {
       markDirty();
     });
     grid.addEventListener('change', (e) => {
+      if (e.target.id === 'notifyCountSel') {
+        setNotifyCount(e.target.value);
+        return;
+      }
       const ct = e.target.closest('[data-ct]');
       if (ct) {
         const i = Number(ct.dataset.ct);

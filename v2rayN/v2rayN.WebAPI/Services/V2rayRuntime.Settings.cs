@@ -249,7 +249,9 @@ public sealed partial class V2rayRuntime
                 Config.SpeedTestItem.SpeedTestTimeout = speed.SpeedTestTimeout;
                 Config.SpeedTestItem.SpeedTestUrl = speed.SpeedTestUrl;
                 Config.SpeedTestItem.SpeedPingTestUrl = speed.SpeedPingTestUrl;
-                Config.SpeedTestItem.MixedConcurrencyCount = Math.Max(speed.MixedConcurrencyCount, Global.SpeedTestConcurrencyCountMin);
+                Config.SpeedTestItem.MixedConcurrencyCount = speed.MixedConcurrencyCount <= 0
+                    ? 10
+                    : Math.Max(speed.MixedConcurrencyCount, Global.SpeedTestConcurrencyCountMin);
                 Config.SpeedTestItem.IPAPIUrl = speed.IPAPIUrl;
                 Config.SpeedTestItem.UdpTestTarget = speed.UdpTestTarget;
 
@@ -531,7 +533,9 @@ public sealed partial class V2rayRuntime
             Config.SpeedTestItem.SpeedTestTimeout = input.SpeedTestTimeout;
             Config.SpeedTestItem.SpeedTestUrl = input.SpeedTestUrl;
             Config.SpeedTestItem.SpeedPingTestUrl = input.SpeedPingTestUrl;
-            Config.SpeedTestItem.MixedConcurrencyCount = Math.Max(input.MixedConcurrencyCount, Global.SpeedTestConcurrencyCountMin);
+            Config.SpeedTestItem.MixedConcurrencyCount = input.MixedConcurrencyCount <= 0
+                ? 10
+                : Math.Max(input.MixedConcurrencyCount, Global.SpeedTestConcurrencyCountMin);
             Config.SpeedTestItem.IPAPIUrl = input.IPAPIUrl;
             Config.SpeedTestItem.UdpTestTarget = input.UdpTestTarget;
             await EnsureConfigSaveSucceededAsync(() => ConfigTextHandler.SaveConfig());

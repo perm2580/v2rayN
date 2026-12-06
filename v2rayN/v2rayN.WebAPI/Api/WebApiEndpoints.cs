@@ -101,6 +101,8 @@ public static class WebApiEndpoints
         });
         app.MapPost("/api/profiles/import", async (ProfileImportRequest request, V2rayRuntime runtime) =>
             ApiReplies.Operation(await runtime.ImportProfilesAsync(request)));
+        app.MapPost("/api/profiles/fetch-cert", async (FetchCertRequest request, V2rayRuntime runtime) =>
+            ApiReplies.Operation(await runtime.FetchCertificateAsync(request)));
         app.MapPost("/api/profiles", async (ProfileItem profile, V2rayRuntime runtime) =>
             ApiReplies.Operation(await runtime.SaveProfileAsync(profile)));
         app.MapPut("/api/profiles/{id}", async (string id, ProfileItem profile, V2rayRuntime runtime) =>
