@@ -41,16 +41,22 @@ jobs:
           if [ -z "$SOURCE_VER" ]; then
             SOURCE_VER="${{ env.SOURCE_VERSION }}"
           fi
-          DATE=$(date +%Y%m%d)
-          DATE_ISO=$(date -u +%Y-%m-%dT00:00:00Z)
+          # 版本序号规则：
+          # - 以 Asia/Shanghai 本地自然日为准，每天 00:00 从 1 重新开始，不累计前一天。
+          # - 查询当天 0 点（换算为 UTC）之后的运行数；>= 必须编码为 %3E%3D，
+          #   否则 GitHub 会忽略过滤，导致序号跨天累计。
+          # - 序号 = 当天此前的运行数 + 1（本次运行）。
+          DATE=$(TZ=Asia/Shanghai date +%Y%m%d)
+          START_EPOCH=$(TZ=Asia/Shanghai date -d 'today 00:00' +%s)
+          DATE_ISO=$(date -u -d "@${START_EPOCH}" +%Y-%m-%dT%H:%M:%SZ)
           # 用 workflow 文件名查询（显示名含空格和 & 会破坏 URL）
+          # 排除本次 run，再加 1，避免 API 尚未索引当前 run 时序号少 1。
           TODAY_RUNS=$(curl -s \
             -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
             -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/docker-publish.yml/runs?created>=${DATE_ISO}&per_page=100" \
-            | jq -r '.total_count // 0')
-          # 当前 run 已计入 total_count，因此序号就是当天第几次运行
-          TODAY_SEQ=$((TODAY_RUNS > 0 ? TODAY_RUNS : 1))
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/docker-publish.yml/runs?created=%3E%3D${DATE_ISO}&per_page=100" \
+            | jq -r --arg id "${GITHUB_RUN_ID}" '[.workflow_runs[]? | select((.id|tostring) != $id)] | length')
+          TODAY_SEQ=$((TODAY_RUNS + 1))
           BUILD_VER="${SOURCE_VER}-${DATE}.${TODAY_SEQ}"
           echo "source=${SOURCE_VER}" >> "$GITHUB_OUTPUT"
           echo "build=${BUILD_VER}" >> "$GITHUB_OUTPUT"

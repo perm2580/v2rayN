@@ -7,23 +7,24 @@
 ## 🏷️ 版本号规则
 
 ```
-<上游源码版本号>-<YYYYMMDD>.<序号>
+<源码版本>-<YYYYMMDD>.<序号>
 ```
 
-| 字段 | 来源 | 示例 |
-|------|------|------|
-| 上游源码版本号 | `git describe --tags` | `8.0.3` |
-| 日期 | 构建当天 | `20261205` |
-| 序号 | 同一天内第几次构建 | `1` |
+| 字段 | 来源/规则 | 示例 |
+|------|-----------|------|
+| 源码版本 | `v2rayN/Directory.Build.props` 的 `<Version>` | `8.0.3` |
+| 日期 | 构建当天，按 Asia/Shanghai（UTC+8）计算 | `20261206` |
+| 序号 | 当天第几次构建；每天 00:00（Asia/Shanghai）从 `1` 重新开始 | `1` |
 
-**完整示例**：`8.0.3-20261205.1` 表示上游 v8.0.3 的代码，2026-12-05 第一次 Docker 构建。
+**完整示例**：`8.0.3-20261206.1` 表示源码版本 8.0.3 在 2026-12-06（北京时间）当天的第 1 次构建。
+序号只统计当天，不累计前一天。
 
 构建时通过 Containerfile ARG 传入：
 
 ```bash
 docker build \
   --build-arg SOURCE_VERSION=8.0.3 \
-  --build-arg BUILD_VERSION=8.0.3-20261205.1 \
+  --build-arg BUILD_VERSION=8.0.3-20261206.1 \
   -f v2rayN/v2rayN.WebAPI/Containerfile \
   .
 ```
@@ -170,7 +171,7 @@ docker run -d -e V2RAYN_WEB_API_KEY=YourSecretKey888 -p 9777:9777 ...
 docker build -t v2rayND:local \
   -f v2rayN/v2rayN.WebAPI/Containerfile \
   --build-arg SOURCE_VERSION=8.0.3 \
-  --build-arg BUILD_VERSION=8.0.3-20261205.1 \
+  --build-arg BUILD_VERSION=8.0.3-20261206.1 \
   .
 
 # 推送
