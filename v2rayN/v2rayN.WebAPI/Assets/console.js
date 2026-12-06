@@ -1450,7 +1450,7 @@ function renderSettings() {
 
   col1.push(card('测速与 IP 信息', 'SPEEDTEST',
     '<div class="grid2">' +
-      settingsSelect('speed.timeout', '测速超时', o.timeouts, null) +
+      settingsSelect('speed.timeout', '测速超时（秒）', o.timeouts, null) +
       settingsSelect('speed.concurrency', '混合测速并发', o.mixedCounts, null) +
     '</div>' +
     settingsCombo('speed.testUrl', 'speed.testUrlSel', '测速地址（下载）', o.testUrls) +

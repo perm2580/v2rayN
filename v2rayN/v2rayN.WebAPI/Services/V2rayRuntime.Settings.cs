@@ -102,7 +102,7 @@ public sealed partial class V2rayRuntime
         Global.DomainStrategies.AppendEmpty().ToArray(),
         Global.DomainStrategies4Sbox.ToArray(),
         Enumerable.Range(Global.SpeedTestConcurrencyCountMin, Global.SpeedTestConcurrencyCountMax - Global.SpeedTestConcurrencyCountMin + 1).ToArray(),
-        Enumerable.Range(2, 5).Select(value => value * 5).ToArray(),
+        Global.SpeedTestTimeouts.ToArray(),
         Global.SpeedTestUrls.ToArray(),
         Global.SpeedPingTestUrls.ToArray(),
         Global.UdpTestTargets.ToArray(),

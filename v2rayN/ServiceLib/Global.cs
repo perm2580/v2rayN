@@ -175,6 +175,8 @@ public class Global
         @"https://speed.cloudflare.com/__down?bytes=99999999",
     ];
 
+    public static readonly List<int> SpeedTestTimeouts = [20, 30, 45, 60, 120];
+
     public static readonly List<string> SpeedPingTestUrls =
     [
         @"https://www.google.com/generate_204",
