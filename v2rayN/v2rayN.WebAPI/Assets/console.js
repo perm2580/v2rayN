@@ -722,6 +722,7 @@ function speedText(v, message, testing) {
   const m = String(message == null ? '' : message).trim();
   if (!m) return '—';
   if (/^(测试中|testing)\s*\.{0,3}$/i.test(m)) return '失败';
+  if (/operation\s*canceled|operationcanceled|任务已取消|操作已取消/i.test(m)) return '超时';
   if (/^\d+(\.\d+)?$/.test(m)) return Number(m) > 0 ? Number(m).toFixed(2) + ' MB/s' : '失败';
   return m;
 }

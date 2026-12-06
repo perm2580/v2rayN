@@ -479,7 +479,6 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             catch (Exception ex)
             {
                 Logging.SaveLog(_tag, ex);
-                ProfileExManager.Instance.SetTestSpeed(it.IndexId, 0);
                 await UpdateFunc(it.IndexId, "", ex.Message.IsNullOrEmpty() ? ResUI.SpeedtestingSkip : ex.Message);
             }
             finally
@@ -552,15 +551,29 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
             Handler = handler,
             DisposeHandler = true,
         };
-        await downloadHandle.DownloadDataAsync(url, async (success, msg) =>
+        var measured = false;
+        try
         {
-            decimal.TryParse(msg, out var dec);
-            if (dec > 0)
+            await downloadHandle.DownloadDataAsync(url, async (success, msg) =>
             {
-                ProfileExManager.Instance.SetTestSpeed(it.IndexId, dec);
+                decimal.TryParse(msg, out var dec);
+                if (dec > 0)
+                {
+                    measured = true;
+                    ProfileExManager.Instance.SetTestSpeed(it.IndexId, dec);
+                }
+                await UpdateFunc(it.IndexId, "", msg);
+            }, linkedCt);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // The timeout window closed. Keep the speed already measured; only report
+            // a timeout when nothing could be measured at all.
+            if (!measured)
+            {
+                await UpdateFunc(it.IndexId, "", "超时");
             }
-            await UpdateFunc(it.IndexId, "", msg);
-        }, linkedCt);
+        }
         completedIds.TryAdd(it.IndexId, 0);
     }
 
