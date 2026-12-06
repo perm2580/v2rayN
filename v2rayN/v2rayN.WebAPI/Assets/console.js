@@ -187,12 +187,12 @@ async function doLogout() {
 
 /* ---------- 视图切换 ---------- */
 
-const VIEWS = ['dashboard', 'subscriptions', 'profiles', 'logs', 'https', 'about'];
+const VIEWS = ['dashboard', 'subscriptions', 'profiles', 'settings', 'logs', 'about'];
 
 async function enterApp() {
   $('loginView').classList.add('hidden');
   $('appView').classList.remove('hidden');
-  await Promise.all([loadStatus(), loadSubscriptions(), loadProfiles(), loadHttps()]);
+  await Promise.all([loadStatus(), loadSubscriptions(), loadProfiles(), loadSettings()]);
 }
 
 function switchView(name) {
@@ -208,8 +208,8 @@ function switchView(name) {
   window.scrollTo(0, 0);
   if (name === 'dashboard') loadStatus();
   if (name === 'subscriptions') loadSubscriptions();
-  if (name === 'profiles') loadProfiles();
-  if (name === 'https') loadHttps();
+  if (name === 'profiles') { loadProfileGroups(); loadProfiles(); }
+  if (name === 'settings') loadSettings();
   if (name === 'about') loadAbout();
   if (name === 'logs') { loadLogs(); startLogsTimer(); } else { stopLogsTimer(); }
 }
@@ -266,7 +266,8 @@ const STAT_ICONS = {
   port: '<rect x="3.5" y="8.5" width="17" height="7" rx="2"/><path d="M8 15.5v4M16 15.5v4"/>',
   sub: '<rect x="4" y="4" width="16" height="5" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
-  down: '<path d="M12 5v14M6 13l6 6 6-6"/>'
+  down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  exit: '<circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>'
 };
 
 function statCard(o) {
@@ -311,9 +312,27 @@ async function loadStatus() {
 
     const traffic = s.traffic || {};
     const proxyPort = s.runningProxyPort || s.configuredProxyPort || '-';
+    let exitIp = '';
+    let exitSub = '当前节点出口';
+    const exitProfileId = s.runningProfileId || s.currentProfileId;
+    if (exitProfileId) {
+      try {
+        const detail = await api('/api/profiles/' + encodeURIComponent(exitProfileId));
+        const ipInfo = (detail.data && detail.data.ipInfo) || '';
+        const match = /^(.*?)\(([^)]*)\)\s*(.*)$/.exec(ipInfo);
+        if (match) {
+          exitIp = match[3] || match[2] || '';
+          exitSub = (match[1] || '') + (match[2] || '');
+        } else {
+          exitIp = ipInfo;
+          exitSub = '当前节点出口';
+        }
+      } catch (e) { /* 出口信息非关键 */ }
+    }
     $('statGrid').innerHTML = [
       statCard({ icon: 'core', k: '内核状态', v: running ? '运行中' : '已停止', tone: running ? 'ok' : 'warn', sub: running ? (s.coreType || '') : '点击下方按钮启动' }),
       statCard({ icon: 'node', k: '当前节点', v: s.currentProfileName || '未选择', sub: s.coreType ? '内核 ' + s.coreType : '请选择节点' }),
+      statCard({ icon: 'exit', k: '出口', v: exitIp || '未测', sub: exitSub, tone: exitIp ? 'ok' : '' }),
       statCard({ icon: 'port', k: '代理端口', v: proxyPort, sub: 'SOCKS / HTTP 代理' }),
       statCard({ icon: 'sub', k: '订阅 / 节点', v: (s.subscriptionCount || 0) + ' / ' + (s.profileCount || 0), sub: '已添加的订阅与节点' }),
       statCard({ icon: 'up', k: '上传流量', v: fmtBytes(traffic.proxyUp), sub: '本次运行累计' }),
@@ -359,7 +378,7 @@ async function loadSubscriptions() {
   body.innerHTML = '<tr><td colspan="5" class="muted">加载中…</td></tr>';
   try {
     const res = await api('/api/subscriptions');
-    subsCache = res.data || [];
+    subsCache = (res.data || []).filter((s) => s.id !== 'local');
     empty.classList.toggle('hidden', subsCache.length > 0);
     body.innerHTML = subsCache.map((s) =>
       '<tr>' +
@@ -469,10 +488,26 @@ function delayLabel(p) {
   return p.delay + ' ms';
 }
 
+async function loadProfileGroups() {
+  try {
+    const res = await api('/api/profile-groups');
+    renderProfileGroups(res.data || []);
+  } catch (e) { /* 分组非关键 */ }
+}
+
+async function changeProfileGroup(id) {
+  try {
+    await api('/api/profile-groups/current', { method: 'PUT', body: { subscriptionId: id } });
+    await loadProfiles();
+  } catch (e) {
+    toast('切换订阅失败：' + e.message);
+  }
+}
+
 async function loadProfiles() {
   const body = $('profileBody');
   const empty = $('profileEmpty');
-  body.innerHTML = '<tr><td colspan="8" class="muted">加载中…</td></tr>';
+  body.innerHTML = '<tr><td colspan="9" class="muted">加载中…</td></tr>';
   try {
     const res = await api('/api/profiles');
     profilesCache = res.data || [];
@@ -484,6 +519,7 @@ async function loadProfiles() {
       '<td class="mono">' + escapeHtml(p.address || '-') + '</td>' +
       '<td class="mono">' + escapeHtml(p.port || '-') + '</td>' +
       '<td>' + escapeHtml(p.subscriptionName || '-') + '</td>' +
+      '<td class="mono">' + escapeHtml(p.ipInfo || '—') + '</td>' +
       '<td class="mono">' + escapeHtml(delayLabel(p)) + '</td>' +
       '<td>' + (p.isCurrent ? '<span class="badge ok">当前</span>' : '<span class="muted">-</span>') + '</td>' +
       '<td class="actions-cell"><span class="cell-actions">' +
@@ -531,8 +567,25 @@ async function selectProfile(id) {
 async function testLatency(id) {
   try {
     await api('/api/profiles/' + encodeURIComponent(id) + '/latency', { method: 'POST' });
-    toast('已开始测速…');
-    setTimeout(loadProfiles, 3500);
+    toast('已开始真实连接测试，完成后自动刷新…', 3200);
+    let tries = 0;
+    const timer = setInterval(async () => {
+      tries++;
+      try {
+        const detail = await api('/api/profiles/' + encodeURIComponent(id));
+        const p = (detail && detail.data) || {};
+        if ((p.ipInfo && p.ipInfo.length > 0) || (p.delay && p.delay > 0 && tries >= 4)) {
+          clearInterval(timer);
+          loadProfiles();
+          loadStatus();
+          return;
+        }
+      } catch (e) { /* 继续等待 */ }
+      if (tries >= 15) {
+        clearInterval(timer);
+        loadProfiles();
+      }
+    }, 1500);
   } catch (e) {
     toast('测速失败：' + e.message);
   }
@@ -638,6 +691,178 @@ async function loadHttps() {
   }
 }
 
+/* ---------- 设置 ---------- */
+
+let settingsState = null;
+let routingProfilesCache = [];
+
+function fillDatalist(id, values) {
+  const el = $(id);
+  if (!el) return;
+  el.innerHTML = (values || []).map((v) => '<option value="' + escapeHtml(v) + '"></option>').join('');
+}
+
+function renderDestOverride(options, selected) {
+  const box = $('setDestOverride');
+  if (!box) return;
+  const chosen = selected || [];
+  box.innerHTML = (options || []).map((p) =>
+    '<label class="check" style="margin:0"><input type="checkbox" value="' + escapeHtml(p) + '"' +
+    (chosen.indexOf(p) >= 0 ? ' checked' : '') + '> ' + escapeHtml(p) + '</label>').join('');
+}
+
+function updateSecondPortPreview() {
+  const port = Number($('setLocalPort').value || 0);
+  const value = $('setSecondPortValue');
+  if (value) value.value = port > 0 && port < 65535 ? String(port + 1) : '—';
+}
+
+function renderSettings(s) {
+  if (!s) return;
+  const inbound = s.inbound || {};
+  $('setLocalPort').value = inbound.localPort || '';
+  $('setUdp').checked = !!inbound.udpEnabled;
+  $('setSniffing').checked = !!inbound.sniffingEnabled;
+  $('setRouteOnly').checked = !!inbound.routeOnly;
+  $('setSecondPort').checked = !!inbound.secondLocalPortEnabled;
+  $('setSecondUser').value = inbound.secondLocalPortUserName || '';
+  $('setSecondPass').value = inbound.secondLocalPortPassword || '';
+  $('secondPortBox').classList.toggle('hidden', !inbound.secondLocalPortEnabled);
+  updateSecondPortPreview();
+
+  const options = s.options || {};
+  renderDestOverride(options.destOverrideProtocols, inbound.destOverride);
+
+  const strategy = $('setDomainStrategy');
+  strategy.innerHTML = (options.routingBasicDomainStrategies || []).map((v) =>
+    '<option value="' + escapeHtml(v) + '"' + (v === s.domainStrategy ? ' selected' : '') + '>' + escapeHtml(v) + '</option>').join('');
+  const strategySbox = $('setDomainStrategySbox');
+  strategySbox.innerHTML = (options.routingBasicDomainStrategies4Singbox || []).map((v) =>
+    '<option value="' + escapeHtml(v) + '"' + (v === s.domainStrategy4Singbox ? ' selected' : '') + '>' + escapeHtml(v) + '</option>').join('');
+
+  const speed = s.speedTest || {};
+  $('setSpeedTestUrl').value = speed.speedTestUrl || '';
+  $('setSpeedPingUrl').value = speed.speedPingTestUrl || '';
+  $('setIpApiUrl').value = speed.ipapiUrl || '';
+  $('setSpeedTimeout').value = speed.speedTestTimeout || '';
+  $('setMixedConcurrency').value = speed.mixedConcurrencyCount || '';
+  $('setUdpTarget').value = speed.udpTestTarget || '';
+}
+
+async function loadSettings() {
+  try {
+    const [res, routing] = await Promise.all([
+      api('/api/settings'),
+      api('/api/settings/routing-profiles'),
+    ]);
+    settingsState = res.data || null;
+    routingProfilesCache = routing.data || [];
+    renderSettings(settingsState);
+    const options = (settingsState && settingsState.options) || {};
+    fillDatalist('speedTestUrlList', options.speedTestUrls);
+    fillDatalist('speedPingUrlList', options.speedPingTestUrls);
+    fillDatalist('ipApiUrlList', options.ipapiUrls);
+    fillDatalist('udpTargetList', options.udpTestTargets);
+    const select = $('setRoutingProfile');
+    select.innerHTML = routingProfilesCache.map((item) =>
+      '<option value="' + escapeHtml(item.id) + '"' + (item.isActive ? ' selected' : '') + '>' +
+      escapeHtml(item.remarks || item.id) + '</option>').join('');
+    await loadHttps();
+  } catch (e) {
+    toast('设置加载失败：' + e.message);
+  }
+}
+
+function renderProfileGroups(groups) {
+  const select = $('profileGroupSelect');
+  if (!select) return;
+  const current = groups.find((g) => g.isCurrent) || groups[0];
+  select.innerHTML = groups.map((g) => {
+    const label = !g.id ? '全部' : (g.id === 'local' ? '本地订阅' : (g.name || g.messageKey || g.id));
+    return '<option value="' + escapeHtml(g.id) + '"' + (g.isCurrent ? ' selected' : '') + '>' +
+      escapeHtml(label) + '（' + (g.profileCount || 0) + '）</option>';
+  }).join('');
+  return current;
+}
+
+async function saveSettings() {
+  if (!settingsState) {
+    toast('设置尚未加载');
+    return;
+  }
+  const secondEnabled = $('setSecondPort').checked;
+  const secondUser = $('setSecondUser').value.trim();
+  const secondPass = $('setSecondPass').value.trim();
+  if (secondEnabled && ((secondUser.length === 0) !== (secondPass.length === 0))) {
+    toast('第二端口的用户名和密码需同时填写或同时留空');
+    return;
+  }
+  const inbound = Object.assign({}, settingsState.inbound, {
+    localPort: Number($('setLocalPort').value),
+    udpEnabled: $('setUdp').checked,
+    sniffingEnabled: $('setSniffing').checked,
+    routeOnly: $('setRouteOnly').checked,
+    secondLocalPortEnabled: secondEnabled,
+    secondLocalPortUserName: secondUser,
+    secondLocalPortPassword: secondPass,
+    allowLANConn: true,
+    destOverride: Array.prototype.map.call(
+      document.querySelectorAll('#setDestOverride input:checked'), (el) => el.value),
+  });
+  const speedTest = Object.assign({}, settingsState.speedTest, {
+    speedTestUrl: $('setSpeedTestUrl').value.trim(),
+    speedPingTestUrl: $('setSpeedPingUrl').value.trim(),
+    ipAPIUrl: $('setIpApiUrl').value.trim(),
+    speedTestTimeout: Number($('setSpeedTimeout').value),
+    mixedConcurrencyCount: Number($('setMixedConcurrency').value),
+    udpTestTarget: $('setUdpTarget').value.trim(),
+  });
+  const body = {
+    inbound: inbound,
+    core: settingsState.core,
+    application: settingsState.application,
+    speedTest: speedTest,
+    coreTypes: settingsState.coreTypes,
+    domainStrategy: $('setDomainStrategy').value,
+    domainStrategy4Singbox: $('setDomainStrategySbox').value,
+  };
+  $('saveSettingsBtn').disabled = true;
+  try {
+    await api('/api/settings/apply', { method: 'PUT', body: body });
+    toast('设置已保存并应用');
+    loadStatus();
+  } catch (e) {
+    toast('保存失败：' + e.message);
+  } finally {
+    $('saveSettingsBtn').disabled = false;
+  }
+}
+
+async function applyRoutingMode() {
+  const id = $('setRoutingProfile').value;
+  if (!id) return;
+  try {
+    await api('/api/settings/routing-profiles/' + encodeURIComponent(id) + '/activate', { method: 'POST' });
+    toast('路由模式已应用');
+    loadStatus();
+  } catch (e) {
+    toast('应用失败：' + e.message);
+  }
+}
+
+async function refreshRoutingRules() {
+  $('refreshRoutingBtn').disabled = true;
+  try {
+    const res = await api('/api/settings/routing/refresh', { method: 'POST' });
+    const updated = res && res.data && res.data.updated;
+    toast('规则已更新' + (updated ? '（' + updated + ' 项）' : ''));
+  } catch (e) {
+    toast('更新失败：' + e.message);
+  } finally {
+    $('refreshRoutingBtn').disabled = false;
+  }
+}
+
 async function loadAbout() {
   try {
     const a = await api('/api/about');
@@ -699,7 +924,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   on('refreshBtn', 'click', () => { loadStatus(); loadSubscriptions(); loadProfiles(); toast('已刷新'); });
-  on('refreshProfilesBtn', 'click', () => { loadProfiles(); toast('已刷新'); });
+  on('refreshProfilesBtn', 'click', () => { loadProfileGroups(); loadProfiles(); toast('已刷新'); });
+  on('profileGroupSelect', 'change', (e) => changeProfileGroup(e.target.value));
+  on('toTopBtn', 'click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
   on('startCore', 'click', async () => {
     try { await api('/api/core/start', { method: 'POST' }); toast('已启动'); loadStatus(); }
@@ -747,6 +974,15 @@ document.addEventListener('DOMContentLoaded', () => {
   /* 日志事件 */
   on('refreshLogsBtn', 'click', loadLogs);
   on('clearLogsBtn', 'click', clearLogs);
+
+  /* 设置事件 */
+  on('saveSettingsBtn', 'click', saveSettings);
+  on('applyRoutingBtn', 'click', applyRoutingMode);
+  on('refreshRoutingBtn', 'click', refreshRoutingRules);
+  on('setLocalPort', 'input', updateSecondPortPreview);
+  on('setSecondPort', 'change', () => {
+    $('secondPortBox').classList.toggle('hidden', !$('setSecondPort').checked);
+  });
 
   /* 弹窗事件 */
   on('modalClose', 'click', closeModal);

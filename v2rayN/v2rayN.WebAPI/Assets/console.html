@@ -156,6 +156,14 @@ main{flex:1;min-width:0;padding:24px;max-width:1180px;width:100%;margin:0 auto}
 .panel-head h2{margin:0;font-size:14.5px;font-weight:650}
 .panel-head .sub{margin-left:auto;font-size:11.5px;color:var(--muted2)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.check{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:13px}
+.check input{width:auto;flex:0 0 auto}
+.check-row{display:flex;gap:16px;flex-wrap:wrap;padding-top:2px}
+.sub-box{margin-top:10px;padding:13px;border:1px dashed var(--line2);border-radius:12px;background:var(--panel2)}
+.select-inline{width:auto;min-width:150px;padding:8px 10px}
+.icon-btn.bordered{border:1px solid var(--line);background:var(--panel)}
+@media(max-width:720px){.form-grid{grid-template-columns:1fr}}
 .list{display:flex;flex-direction:column;gap:8px}
 .item{display:flex;gap:10px;align-items:center;padding:11px 13px;background:var(--panel2);border-radius:11px}
 .item .main-col{flex:1;min-width:0}
@@ -330,13 +338,13 @@ a.link:hover{text-decoration:underline}
         节点配置
       </a>
       <div class="nav-label">系统</div>
+      <a data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.14.37.36.7.6 1 .3.28.68.42 1.1.4H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.6Z"/></svg>
+        设置
+      </a>
       <a data-view="logs">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>
         日志
-      </a>
-      <a data-view="https">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-        HTTPS 设置
       </a>
       <a data-view="about">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>
@@ -407,14 +415,18 @@ a.link:hover{text-decoration:underline}
         <div class="page-head">
           <div><h1>节点配置</h1><p>选择、测速与管理代理节点</p></div>
           <div class="head-actions">
+            <select id="profileGroupSelect" class="select-inline" title="切换订阅"></select>
             <button id="importProfilesBtn" class="primary">导入节点</button>
             <button id="refreshProfilesBtn" class="ghost">刷新</button>
+            <button id="toTopBtn" class="icon-btn bordered" title="回到页顶" aria-label="回到页顶">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+            </button>
           </div>
         </div>
         <div class="panel">
           <div class="table-wrap">
             <table>
-              <thead><tr><th>名称</th><th>协议</th><th>地址</th><th>端口</th><th>订阅</th><th>延迟</th><th>状态</th><th></th></tr></thead>
+              <thead><tr><th>名称</th><th>协议</th><th>地址</th><th>端口</th><th>订阅</th><th>出口 IP</th><th>延迟</th><th>状态</th><th></th></tr></thead>
               <tbody id="profileBody"></tbody>
             </table>
           </div>
@@ -436,18 +448,68 @@ a.link:hover{text-decoration:underline}
         </div>
       </section>
 
-      <!-- HTTPS -->
-      <section id="view-https" class="hidden">
-        <div class="page-head"><div><h1>HTTPS 设置</h1><p>为 Web 控制台启用 TLS</p></div></div>
+      <!-- 设置 -->
+      <section id="view-settings" class="hidden">
+        <div class="page-head">
+          <div><h1>设置</h1><p>入站、路由、测速与 HTTPS</p></div>
+          <div class="head-actions">
+            <button id="saveSettingsBtn" class="primary">保存并应用</button>
+          </div>
+        </div>
+
         <div class="panel">
-          <div class="panel-head"><h2>当前状态</h2></div>
+          <div class="panel-head"><h2>入站与端口</h2><span class="sub">本机代理监听</span></div>
+          <div class="form-grid">
+            <div class="field"><label for="setLocalPort">本地端口</label><input id="setLocalPort" type="number" min="1" max="65533"></div>
+            <div class="field"><label>局域网访问</label><input value="已开启（固定）" disabled></div>
+          </div>
+          <label class="check"><input id="setUdp" type="checkbox"> 启用 UDP</label>
+          <label class="check"><input id="setSniffing" type="checkbox"> 流量嗅探</label>
+          <label class="check"><input id="setRouteOnly" type="checkbox"> 仅路由（RouteOnly）</label>
+          <div class="field"><label>嗅探目标</label><div id="setDestOverride" class="check-row"></div></div>
+          <label class="check" style="margin-top:14px"><input id="setSecondPort" type="checkbox"> 启用第二端口</label>
+          <div id="secondPortBox" class="sub-box hidden">
+            <div class="form-grid">
+              <div class="field"><label>第二端口</label><input id="setSecondPortValue" disabled></div>
+              <div class="field"><label for="setSecondUser">用户名（可选）</label><input id="setSecondUser" autocomplete="off"></div>
+              <div class="field"><label for="setSecondPass">密码（可选）</label><input id="setSecondPass" type="password" autocomplete="new-password"></div>
+            </div>
+            <p class="note">端口固定为本地端口 +1；仅监听容器内回环，Docker 端口映射不可达。用户名和密码留空表示无认证，只填一项无法保存。</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>路由与 DNS</h2><span class="sub">全局 / 规则</span></div>
+          <div class="form-grid">
+            <div class="field"><label for="setRoutingProfile">路由模式</label><select id="setRoutingProfile"></select></div>
+            <div class="field"><label for="setDomainStrategy">域名策略</label><select id="setDomainStrategy"></select></div>
+            <div class="field"><label for="setDomainStrategySbox">sing-box 域名策略</label><select id="setDomainStrategySbox"></select></div>
+          </div>
           <div class="row">
+            <button id="applyRoutingBtn" class="ghost">应用路由模式</button>
+            <button id="refreshRoutingBtn" class="ghost">更新规则</button>
+          </div>
+          <p class="note">路由模式来自源码内置配置（全局 / 规则）；「更新规则」会用内置规则刷新全局、白名单与黑名单。</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>测速与 IP</h2><span class="sub">真实连接测试</span></div>
+          <div class="form-grid">
+            <div class="field"><label for="setSpeedTestUrl">测速地址</label><input id="setSpeedTestUrl" list="speedTestUrlList"><datalist id="speedTestUrlList"></datalist></div>
+            <div class="field"><label for="setSpeedPingUrl">Ping 地址</label><input id="setSpeedPingUrl" list="speedPingUrlList"><datalist id="speedPingUrlList"></datalist></div>
+            <div class="field"><label for="setIpApiUrl">出口 IP 接口</label><input id="setIpApiUrl" list="ipApiUrlList"><datalist id="ipApiUrlList"></datalist></div>
+            <div class="field"><label for="setSpeedTimeout">测速超时（秒）</label><input id="setSpeedTimeout" type="number" min="1"></div>
+            <div class="field"><label for="setMixedConcurrency">并发数</label><input id="setMixedConcurrency" type="number" min="1"></div>
+            <div class="field"><label for="setUdpTarget">UDP 测试目标</label><input id="setUdpTarget" list="udpTargetList"><datalist id="udpTargetList"></datalist></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>HTTPS 与访问</h2><span class="sub">为 Web 控制台启用 TLS</span></div>
+          <div class="row" style="margin-bottom:14px">
             <span class="badge" id="httpsStateBadge">读取中…</span>
             <span class="badge" id="httpsCertBadge">—</span>
           </div>
-        </div>
-        <div class="panel">
-          <div class="panel-head"><h2>证书配置</h2></div>
           <div class="field">
             <label for="certPem">证书 PEM（cert.pem）</label>
             <textarea id="certPem" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
@@ -462,7 +524,7 @@ a.link:hover{text-decoration:underline}
           </div>
           <p class="note">
             启用后容器会自动重启生效。未提供证书时使用自签名证书（浏览器会提示不安全）。
-            本页通过 9777（HTTP）访问时，启用 HTTPS 不影响当前会话；重启后可用 9888 访问。
+            通过 9777（HTTP）访问时，启用 HTTPS 不影响当前会话；重启后可用 9888 访问。
           </p>
         </div>
       </section>

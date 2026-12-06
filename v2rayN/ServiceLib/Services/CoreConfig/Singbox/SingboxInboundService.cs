@@ -27,6 +27,11 @@ public partial class CoreConfigSingboxService
                 if (inboundConf.SecondLocalPortEnabled)
                 {
                     var inbound2 = BuildInbound(inbound, EInboundProtocol.socks2, true);
+                    //auth
+                    if (inboundConf.SecondLocalPortUserName.IsNotEmpty() && inboundConf.SecondLocalPortPassword.IsNotEmpty())
+                    {
+                        inbound2.users = new() { new() { username = inboundConf.SecondLocalPortUserName, password = inboundConf.SecondLocalPortPassword } };
+                    }
                     _coreConfig.inbounds.Add(inbound2);
                 }
 

@@ -24,6 +24,7 @@ public sealed partial class V2rayRuntime(
     private readonly IConfiguration _configuration = configuration;
     private readonly IHostApplicationLifetime _lifetime = lifetime;
     private readonly RuntimeOperationCoordinator _operations = operations;
+    internal const string LocalSubscriptionId = "local";
     private readonly RuntimeMutationGate _mutations = new();
     private readonly SemaphoreSlim _coreGate = new(1, 1);
     private readonly SemaphoreSlim _regionalPresetGate = new(1, 1);
@@ -245,6 +246,9 @@ public sealed partial class V2rayRuntime(
             {
                 Config.Inbound[0].AllowLANConn = allowProxyFromLan;
             }
+            // The Web console always shows an exit-IP column, so do not inherit
+            // a desktop preference that suppresses IP lookups during speed tests.
+            Config.UiItem.HideColumnIpInfo = false;
             await EnsureConfigSaveSucceededAsync(() => ConfigTextHandler.SaveConfig());
         }, cancellationToken);
         await ConfigDbHandler.InitBuiltinDNS();
@@ -257,7 +261,7 @@ public sealed partial class V2rayRuntime(
         // run even when a restored Desktop database already has routing rows.
         await ConfigDbHandler.InitBuiltinRouting();
         _ = await ConfigDbHandler.GetDefaultRouting();
-        var restoredSubscriptions = await ConfigDbQuery.SubItems() ?? [];
+        var restoredSubscriptions = await EnsureLocalSubscriptionAsync();
         var normalizedSubIndexId = NormalizeSelectedSubscriptionId(
             Config.SubIndexId,
             restoredSubscriptions.Select(item => item.Id).ToArray());
@@ -480,6 +484,10 @@ public sealed partial class V2rayRuntime(
 
     public async Task<OperationView> DeleteSubscriptionAsync(string id)
     {
+        if (id == LocalSubscriptionId)
+        {
+            return OperationView.Fail("subscription_protected", ApiMessageKeys.CommonInvalidInput);
+        }
         var subscription = await ConfigDbQuery.GetSubItem(id);
         if (subscription is null)
         {
@@ -687,7 +695,7 @@ public sealed partial class V2rayRuntime(
             !string.IsNullOrEmpty(_xrayPath),
             Utils.GetRuntimeInfo(),
             profileItems.Count,
-            subscriptions.Count,
+            subscriptions.Count(item => item.Id != LocalSubscriptionId),
             DateTimeOffset.UtcNow,
             Config.GuiItem.EnableStatistics,
             _latestTraffic is null ? null : new TrafficView(
@@ -984,6 +992,41 @@ public sealed partial class V2rayRuntime(
         string.IsNullOrEmpty(selectedId) || availableIds.Contains(selectedId, StringComparer.Ordinal)
             ? selectedId ?? string.Empty
             : string.Empty;
+
+    private async Task<List<SubItem>> EnsureLocalSubscriptionAsync()
+    {
+        var subscriptions = await ConfigDbQuery.SubItems() ?? [];
+        if (subscriptions.All(item => item.Id != LocalSubscriptionId))
+        {
+            var local = new SubItem
+            {
+                Id = LocalSubscriptionId,
+                Remarks = "本地订阅",
+                Url = string.Empty,
+                Enabled = true,
+                AutoUpdateInterval = 0,
+                Sort = 0,
+            };
+            if (await ConfigDbHandler.AddSubItem(local) == 0)
+            {
+                subscriptions = await ConfigDbQuery.SubItems() ?? [];
+            }
+        }
+
+        var profiles = await ConfigDbQuery.ProfileItems(string.Empty) ?? [];
+        var orphans = profiles.Where(item => string.IsNullOrEmpty(item.Subid)).ToList();
+        if (orphans.Count > 0)
+        {
+            foreach (var profile in orphans)
+            {
+                profile.Subid = LocalSubscriptionId;
+            }
+            await SQLiteHelper.Instance.UpdateAllAsync(orphans);
+            AddLog("subscription", $"Migrated {orphans.Count} local profile(s) to the local subscription.");
+        }
+
+        return subscriptions;
+    }
 
     public async Task<OperationView> StopCoreAsync(CancellationToken cancellationToken)
     {

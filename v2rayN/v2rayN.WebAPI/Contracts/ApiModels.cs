@@ -112,7 +112,9 @@ public sealed record InboundSettingsView(
     bool AllowLANConn,
     bool NewPort4LAN,
     string? User,
-    string? Pass);
+    string? Pass,
+    string? SecondLocalPortUserName,
+    string? SecondLocalPortPassword);
 
 public sealed record CoreSettingsView(
     bool LogEnabled,
@@ -202,7 +204,9 @@ public sealed record InboundSettingsInput(
     bool AllowLANConn,
     bool NewPort4LAN,
     string? User,
-    string? Pass);
+    string? Pass,
+    string? SecondLocalPortUserName,
+    string? SecondLocalPortPassword);
 
 public sealed record CoreSettingsInput(
     bool LogEnabled,

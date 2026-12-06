@@ -20,6 +20,20 @@ public partial class CoreConfigV2rayService
                 if (inboundConf.SecondLocalPortEnabled)
                 {
                     var inbound2 = BuildInbound(inboundConf, EInboundProtocol.socks2, true);
+                    // auth
+                    if (inboundConf.SecondLocalPortUserName.IsNotEmpty() && inboundConf.SecondLocalPortPassword.IsNotEmpty())
+                    {
+                        inbound2.settings.auth = "password";
+                        inbound2.settings.accounts =
+                        [
+                            new()
+                            {
+                                user = inboundConf.SecondLocalPortUserName,
+                                pass = inboundConf.SecondLocalPortPassword,
+                            },
+
+                        ];
+                    }
                     _coreConfig.inbounds.Add(inbound2);
                 }
 

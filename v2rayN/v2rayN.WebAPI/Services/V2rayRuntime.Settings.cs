@@ -36,7 +36,9 @@ public sealed partial class V2rayRuntime
                 inbound.AllowLANConn,
                 inbound.NewPort4LAN,
                 inbound.User,
-                inbound.Pass),
+                inbound.Pass,
+                inbound.SecondLocalPortUserName,
+                inbound.SecondLocalPortPassword),
             new CoreSettingsView(
                 Config.CoreBasicItem.LogEnabled,
                 Config.CoreBasicItem.Loglevel,
@@ -192,6 +194,13 @@ public sealed partial class V2rayRuntime
             || !AreDestOverrideProtocolsValid(inbound.DestOverride))
         {
             return OperationView.Fail("inbound_port_invalid", ApiMessageKeys.SettingsInvalidPort);
+        }
+        var secondUserName = inbound.SecondLocalPortUserName?.Trim() ?? string.Empty;
+        var secondPassword = inbound.SecondLocalPortPassword?.Trim() ?? string.Empty;
+        if (inbound.SecondLocalPortEnabled
+            && (secondUserName.Length == 0) != (secondPassword.Length == 0))
+        {
+            return OperationView.Fail("inbound_second_port_auth_invalid", ApiMessageKeys.SettingsInvalidPort);
         }
         if (!ValidateCoreSettingsInput(core))
         {
@@ -788,6 +797,49 @@ public sealed partial class V2rayRuntime
         }
         return await CompleteCoreAffectingChangeAsync("routing-profiles", result.Changed, applyContext,
             ApiMessageKeys.CommonCompleted, new { routingId = id });
+    }
+
+    public async Task<OperationView> RefreshBuiltinRoutingAsync()
+    {
+        await using var applyContext = await BeginCoreSettingsApplyAsync();
+        if (applyContext.Failure is { } applyFailure)
+        {
+            return applyFailure;
+        }
+
+        var before = await GetActiveRoutingSignatureAsync();
+        var updated = await _mutations.RunAsync(async () =>
+        {
+            var items = await ConfigDbQuery.RoutingItems() ?? [];
+            (string Keyword, string File)[] targets =
+            [
+                ("绕过大陆", Global.CustomRoutingFileName + "white"),
+                ("黑名单", Global.CustomRoutingFileName + "black"),
+                ("全局", Global.CustomRoutingFileName + "global"),
+            ];
+            var count = 0;
+            foreach (var (keyword, file) in targets)
+            {
+                var item = items.FirstOrDefault(t => t.Remarks.Contains(keyword, StringComparison.Ordinal));
+                var content = EmbedUtils.GetEmbedText(file);
+                if (item is null || content.IsNullOrEmpty())
+                {
+                    continue;
+                }
+                if (await ConfigDbHandler.AddBatchRoutingRules(item, content) == 0)
+                {
+                    count++;
+                }
+            }
+            return count;
+        });
+        if (updated == 0)
+        {
+            return OperationView.Fail("routing_rules_not_found", ApiMessageKeys.RoutingProfileNotFound);
+        }
+        AddLog("routing", $"Refreshed {updated} built-in routing profile(s).");
+        return await CompleteCoreAffectingChangeAsync("routing-rules", before != await GetActiveRoutingSignatureAsync(),
+            applyContext, ApiMessageKeys.CommonCompleted, new { updated });
     }
 
     public async Task<IReadOnlyList<RulesItem>> GetRoutingRulesAsync(string routingId)
@@ -1394,6 +1446,8 @@ public sealed partial class V2rayRuntime
         target.NewPort4LAN = input.AllowLANConn && input.NewPort4LAN;
         target.User = input.User?.Trim() ?? string.Empty;
         target.Pass = input.Pass?.Trim() ?? string.Empty;
+        target.SecondLocalPortUserName = input.SecondLocalPortUserName?.Trim() ?? string.Empty;
+        target.SecondLocalPortPassword = input.SecondLocalPortPassword?.Trim() ?? string.Empty;
     }
 
     internal static string[] NormalizeDestOverride(bool willEnableSniffing, IEnumerable<string>? destOverride)

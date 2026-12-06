@@ -15,15 +15,18 @@ public sealed partial class V2rayRuntime
         var groups = new List<ProfileGroupView>
         {
             new(string.Empty, "all", null, ApiMessageKeys.ProfilesAllGroup, profiles.Count, string.IsNullOrEmpty(Config.SubIndexId)),
+            new(LocalSubscriptionId, "local", "本地订阅", null, counts.GetValueOrDefault(LocalSubscriptionId), Config.SubIndexId == LocalSubscriptionId),
         };
 
-        groups.AddRange(subscriptions.Select(item => new ProfileGroupView(
-            item.Id,
-            "subscription",
-            item.Remarks,
-            null,
-            counts.GetValueOrDefault(item.Id),
-            item.Id == Config.SubIndexId)));
+        groups.AddRange(subscriptions
+            .Where(item => item.Id != LocalSubscriptionId)
+            .Select(item => new ProfileGroupView(
+                item.Id,
+                "subscription",
+                item.Remarks,
+                null,
+                counts.GetValueOrDefault(item.Id),
+                item.Id == Config.SubIndexId)));
 
         return groups;
     }
@@ -52,7 +55,13 @@ public sealed partial class V2rayRuntime
             return OperationView.Fail("profile_content_required", ApiMessageKeys.CommonInvalidInput, new { imported = 0 });
         }
 
-        var groupId = request.SubscriptionId ?? Config.SubIndexId ?? string.Empty;
+        var groupId = request.SubscriptionId;
+        if (string.IsNullOrEmpty(groupId))
+        {
+            groupId = request.IsSubscription
+                ? Config.SubIndexId ?? string.Empty
+                : LocalSubscriptionId;
+        }
         if (!string.IsNullOrEmpty(groupId) && await ConfigDbQuery.GetSubItem(groupId) is null)
         {
             return OperationView.Fail("subscription_not_found", ApiMessageKeys.SubscriptionNotFound, new { imported = 0 });
@@ -103,7 +112,7 @@ public sealed partial class V2rayRuntime
         else
         {
             profile.IndexId = string.Empty;
-            profile.Subid = Config.SubIndexId ?? string.Empty;
+            profile.Subid = LocalSubscriptionId;
             profile.IsSub = false;
             if (!string.IsNullOrEmpty(profile.Subid)
                 && await ConfigDbQuery.GetSubItem(profile.Subid) is null)
