@@ -689,10 +689,11 @@ function regionLabel(code) {
   return c;
 }
 
-// 节点卡片：只显示返回信息（出口 IP），不带国家标注
+// 节点卡片：保留国家/城市代码和完整出口信息（去掉国旗 emoji）
 function formatIp(ip) {
-  const { rest } = parseIpInfo(ip);
-  return rest || '—';
+  const { token, rest } = parseIpInfo(ip);
+  if (!rest) return '—';
+  return token ? '(' + token + ') ' + rest : rest;
 }
 
 // 仪表盘：中文国家名 + (原始代码) + 返回信息；无法识别国家时显示空白 + (原始内容) + 返回信息
@@ -818,7 +819,6 @@ function profileCardHtml(p) {
           '<span class="badge ' + delayTone + '">' + escapeHtml(delay) + '</span>' +
         '</div>' +
         '<div class="p-actions">' +
-          '<span class="p-ip" title="出口 IP">' + escapeHtml(ip) + '</span>' +
           (p.isCurrent ? '' : '<button class="sm primary" data-prof-action="select" data-id="' + escapeHtml(p.indexId) + '">使用</button>') +
           '<button class="sm ghost act-ico" data-prof-action="latency" data-id="' + escapeHtml(p.indexId) + '" title="测延迟" aria-label="测延迟">' +
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 5 13h6l-1 9 9-12h-6l1-8Z"/></svg></button>' +
@@ -830,6 +830,7 @@ function profileCardHtml(p) {
       '</div>' +
     '</div>' +
     '<div class="p-metrics">' +
+      '<span class="m ip"><span class="k">出口 IP</span><b title="' + escapeHtml(ip) + '">' + escapeHtml(ip) + '</b></span>' +
       '<span class="m"><span class="k">下载速度</span><b title="' + escapeHtml(speed) + '">' + escapeHtml(speed) + '</b></span>' +
     '</div>' +
     '</article>';
