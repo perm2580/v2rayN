@@ -706,9 +706,13 @@ function formatIpWithCountry(ip) {
   return token ? '(' + token + ') ' + rest : rest;
 }
 
-function speedText(v) {
+function speedText(v, message) {
   const n = Number(v || 0);
-  return n > 0 ? n.toFixed(2) + ' MB/s' : '—';
+  if (n > 0) return n.toFixed(2) + ' MB/s';
+  const m = String(message == null ? '' : message).trim();
+  if (!m) return '—';
+  if (/^\d+(\.\d+)?$/.test(m)) return Number(m) > 0 ? Number(m).toFixed(2) + ' MB/s' : '失败';
+  return m;
 }
 
 async function loadGroups() {
@@ -796,7 +800,7 @@ function renderProfileStats() {
 function profileCardHtml(p) {
   const seq = String(profileSeqMap.get(p.indexId) || 0).padStart(3, '0');
   const ip = formatIp(p.ipInfo);
-  const speed = speedText(p.speed);
+  const speed = speedText(p.speed, p.speedMessage);
   const delay = delayText(p.delay);
   const delayTone = p.delay < 0 ? 'err' : (p.delay > 1200 ? 'orange' : (p.delay > 600 ? 'yellow' : (p.delay > 0 ? 'ok' : '')));
   return '<article class="pcard' + (p.isCurrent ? ' current' : '') + '">' +
@@ -826,7 +830,7 @@ function profileCardHtml(p) {
       '</div>' +
     '</div>' +
     '<div class="p-metrics">' +
-      '<span class="m"><span class="k">下载速度</span><b>' + escapeHtml(speed) + '</b></span>' +
+      '<span class="m"><span class="k">下载速度</span><b title="' + escapeHtml(speed) + '">' + escapeHtml(speed) + '</b></span>' +
     '</div>' +
     '</article>';
 }
@@ -1338,16 +1342,16 @@ function markDirty() {
 
 function settingsField(k, label, type, ph) {
   const v = getS(k);
-  return '<label class="setting"><span class="s-label">' + label + '</span><input class="ctl" data-k="' + k + '" type="' + (type || 'text') + '" value="' + escapeHtml(v == null ? '' : v) + '" placeholder="' + escapeHtml(ph || '') + '"></label>';
+  return '<div class="setting"><span class="s-label">' + label + '</span><input class="ctl" data-k="' + k + '" type="' + (type || 'text') + '" value="' + escapeHtml(v == null ? '' : v) + '" placeholder="' + escapeHtml(ph || '') + '"></div>';
 }
 
 function settingsSelect(k, label, opts, labels) {
   const cur = String(getS(k) == null ? '' : getS(k));
   const list = (opts || []).map(String);
   if (list.indexOf(cur) < 0 && cur !== '') list.push(cur);
-  return '<label class="setting"><span class="s-label">' + label + '</span><select class="ctl" data-k="' + k + '">' +
+  return '<div class="setting"><span class="s-label">' + label + '</span><select class="ctl" data-k="' + k + '">' +
     list.map((o) => '<option value="' + escapeHtml(o) + '"' + (cur === String(o) ? ' selected' : '') + '>' +
-      escapeHtml(labels && labels[o] ? labels[o] : o) + '</option>').join('') + '</select></label>';
+      escapeHtml(labels && labels[o] ? labels[o] : o) + '</option>').join('') + '</select></div>';
 }
 
 function urlLabel(u) {
@@ -1362,11 +1366,11 @@ function settingsCombo(k, selKey, label, opts) {
   let sel = String(getS(selKey) == null ? '' : getS(selKey));
   if (opts.indexOf(cur) < 0) sel = '__manual__';
   const manual = sel === '__manual__';
-  const html = '<label class="setting"><span class="s-label">' + label + '</span><select class="ctl" data-k="' + selKey + '">' +
+  const html = '<div class="setting"><span class="s-label">' + label + '</span><select class="ctl" data-k="' + selKey + '">' +
     opts.map((o) => '<option value="' + escapeHtml(o) + '"' + (cur === o ? ' selected' : '') + '>' + escapeHtml(urlLabel(o)) + '</option>').join('') +
-    '<option value="__manual__"' + (manual ? ' selected' : '') + '>手动输入</option></select></label>';
+    '<option value="__manual__"' + (manual ? ' selected' : '') + '>手动输入</option></select></div>';
   return manual
-    ? html + '<label class="setting"><span class="s-label">手动输入地址</span><input class="ctl" data-k="' + k + '" value="' + escapeHtml(cur) + '" placeholder="https://"></label>'
+    ? html + '<div class="setting"><span class="s-label">手动输入地址</span><input class="ctl" data-k="' + k + '" value="' + escapeHtml(cur) + '" placeholder="https://"></div>'
     : html;
 }
 
@@ -1402,7 +1406,7 @@ function renderSettings() {
 
   const secondPanel = S.inbound.second
     ? '<div class="sub-panel"><div class="grid2">' +
-      '<label class="setting"><span class="s-label">第二本地端口</span><input class="ctl" value="' + (S.inbound.localPort + 1) + '" disabled></label>' +
+      '<div class="setting"><span class="s-label">第二本地端口</span><input class="ctl" value="' + (S.inbound.localPort + 1) + '" disabled></div>' +
       settingsField('inbound.secondUser', '用户名', 'text', '留空则免认证') + '</div>' +
       settingsField('inbound.secondPass', '密码', 'password', '留空则免认证') +
       '<p class="card-note">端口固定为本地端口 + 1；用户名和密码都留空表示第二端口免认证，只填一项无法保存。</p></div>'
@@ -1512,10 +1516,10 @@ function renderSettings() {
 
   col2.push(card('其他设置', 'MORE',
     '<div class="grid2">' +
-      '<label class="setting"><span class="s-label">通知数量</span>' +
+      '<div class="setting"><span class="s-label">通知数量</span>' +
       '<select class="ctl" id="notifyCountSel">' +
         NOTIFY_COUNTS.map((n) => '<option value="' + n + '"' + (n === notifyCount ? ' selected' : '') + '>' + n + ' 条</option>').join('') +
-      '</select></label>' +
+      '</select></div>' +
     '</div>' +
     '<p class="card-note">标题栏通知面板最多显示的消息条数；消息按时间倒序排列，新的在上。</p>'));
 

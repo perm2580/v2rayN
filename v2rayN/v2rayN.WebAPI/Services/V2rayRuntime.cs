@@ -654,6 +654,7 @@ public sealed partial class V2rayRuntime(
                     extension?.Sort ?? 0,
                     delay,
                     speed,
+                    extension?.Message,
                     extension?.IpInfo,
                     statistic?.TodayUp ?? 0,
                     statistic?.TodayDown ?? 0,

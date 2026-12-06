@@ -101,7 +101,7 @@ public sealed partial class V2rayRuntime
         Global.DomainStrategies4Sbox.ToArray(),
         Global.DomainStrategies.AppendEmpty().ToArray(),
         Global.DomainStrategies4Sbox.ToArray(),
-        Enumerable.Range(Global.SpeedTestConcurrencyCountMin, 20).ToArray(),
+        Enumerable.Range(Global.SpeedTestConcurrencyCountMin, Global.SpeedTestConcurrencyCountMax - Global.SpeedTestConcurrencyCountMin + 1).ToArray(),
         Enumerable.Range(2, 5).Select(value => value * 5).ToArray(),
         Global.SpeedTestUrls.ToArray(),
         Global.SpeedPingTestUrls.ToArray(),
@@ -251,7 +251,7 @@ public sealed partial class V2rayRuntime
                 Config.SpeedTestItem.SpeedPingTestUrl = speed.SpeedPingTestUrl;
                 Config.SpeedTestItem.MixedConcurrencyCount = speed.MixedConcurrencyCount <= 0
                     ? 10
-                    : Math.Max(speed.MixedConcurrencyCount, Global.SpeedTestConcurrencyCountMin);
+                    : Math.Min(Math.Max(speed.MixedConcurrencyCount, Global.SpeedTestConcurrencyCountMin), Global.SpeedTestConcurrencyCountMax);
                 Config.SpeedTestItem.IPAPIUrl = speed.IPAPIUrl;
                 Config.SpeedTestItem.UdpTestTarget = speed.UdpTestTarget;
 
@@ -535,7 +535,7 @@ public sealed partial class V2rayRuntime
             Config.SpeedTestItem.SpeedPingTestUrl = input.SpeedPingTestUrl;
             Config.SpeedTestItem.MixedConcurrencyCount = input.MixedConcurrencyCount <= 0
                 ? 10
-                : Math.Max(input.MixedConcurrencyCount, Global.SpeedTestConcurrencyCountMin);
+                : Math.Min(Math.Max(input.MixedConcurrencyCount, Global.SpeedTestConcurrencyCountMin), Global.SpeedTestConcurrencyCountMax);
             Config.SpeedTestItem.IPAPIUrl = input.IPAPIUrl;
             Config.SpeedTestItem.UdpTestTarget = input.UdpTestTarget;
             await EnsureConfigSaveSucceededAsync(() => ConfigTextHandler.SaveConfig());

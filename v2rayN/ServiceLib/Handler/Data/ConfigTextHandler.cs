@@ -169,7 +169,7 @@ public static class ConfigTextHandler
         }
         config.SpeedTestItem.MixedConcurrencyCount = config.SpeedTestItem.MixedConcurrencyCount <= 0
             ? 10
-            : Math.Max(config.SpeedTestItem.MixedConcurrencyCount, Global.SpeedTestConcurrencyCountMin);
+            : Math.Min(Math.Max(config.SpeedTestItem.MixedConcurrencyCount, Global.SpeedTestConcurrencyCountMin), Global.SpeedTestConcurrencyCountMax);
         if (config.SpeedTestItem.UdpTestTarget.IsNullOrEmpty())
         {
             config.SpeedTestItem.UdpTestTarget = Global.UdpTestTargets.First();
